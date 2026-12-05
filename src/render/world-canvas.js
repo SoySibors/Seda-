@@ -1,0 +1,234 @@
+/* src/render/world-canvas.js — Dibujo del mundo y minimapa */
+
+function drawWorldCanvas() {
+    const w = world;
+    if (!w) return;
+    const canvas = document.getElementById('combat-canvas');
+    const ctx = canvas.getContext('2d');
+    const p = w.player;
+    const zInfo = getZoneInfoAt(p.x, p.y);
+
+    const camX = p.x - canvas.width / 2;
+    const camY = p.y - canvas.height / 2;
+
+    ctx.fillStyle = zInfo.color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // Cuadrícula de celdas visibles (100px = 1 cuadro)
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    const sx = Math.floor(camX / TILE_SIZE) * TILE_SIZE;
+    const sy = Math.floor(camY / TILE_SIZE) * TILE_SIZE;
+    for (let x = sx; x <= camX + canvas.width + TILE_SIZE; x += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(x, camY); ctx.lineTo(x, camY + canvas.height); ctx.stroke();
+    }
+    for (let y = sy; y <= camY + canvas.height + TILE_SIZE; y += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(camX, y); ctx.lineTo(camX + canvas.width, y); ctx.stroke();
+    }
+
+    // Dibujar las 3 Ciudades, Safe Zones de 1 cuadro y Puertas automáticas
+    Object.values(CITIES).forEach(c => {
+        // Safe zone exterior (1 cuadro)
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.fillRect(c.x1 - c.safePad, c.y1 - c.safePad, (c.x2 - c.x1) + c.safePad * 2, (c.y2 - c.y1) + c.safePad * 2);
+
+        // Muralla e interior de ciudad
+        ctx.fillStyle = '#292524';
+        ctx.fillRect(c.x1, c.y1, c.x2 - c.x1, c.y2 - c.y1);
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(c.x1, c.y1, c.x2 - c.x1, c.y2 - c.y1);
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 16px Cinzel';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🏯 ${c.name}`, (c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2);
+
+        // Puertas
+        c.doors.forEach(d => {
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath(); ctx.arc(d.x, d.y, 26, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 10px Inter';
+            ctx.fillText('🚪 PUERTA', d.x, d.y + 4);
+        });
+    });
+
+    // Radio del Mini Bot si está activo
+    if (gameState.miniBotConfig.enabled) {
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(w.botCenter.x, w.botCenter.y, gameState.miniBotConfig.radiusTiles * TILE_SIZE, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    // Drops en el suelo
+    ctx.font = '15px sans-serif';
+    ctx.textAlign = 'center';
+    w.drops.forEach(dr => {
+        if (dr.seal && dr.seal !== 'normal') {
+            ctx.fillStyle = dr.seal === 'sun' ? 'rgba(251,191,36,0.4)' : dr.seal === 'moon' ? 'rgba(192,132,252,0.4)' : 'rgba(56,189,248,0.4)';
+            ctx.beginPath(); ctx.arc(dr.x, dr.y, 16, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillText(dr.icon, dr.x, dr.y + 5);
+    });
+
+    // Mascotas del Héroe dibujadas alrededor
+    ctx.save(); ctx.textAlign = 'center';
+    if (w.hero.pets.grab) {
+        const g = w.petG || { x: p.x - 26, y: p.y + 16 };
+        ctx.font = '16px sans-serif';
+        ctx.fillText('🐒', g.x, g.y + 5);
+    }
+    if (w.hero.pets.transport && !w.hero.pets.transport.dead) {
+        ctx.font = '20px sans-serif';
+        ctx.fillText('🐪', p.x - 32, p.y - 16);
+    }
+    if (w.hero.pets.attack && !w.hero.pets.attack.dead) {
+        const a = w.petA || { x: p.x + 28, y: p.y + 14 };
+        ctx.font = '19px sans-serif';
+        ctx.fillText('🐅', a.x, a.y + 6);
+    }
+    ctx.restore();
+
+    // Enemigos con Sprites de Personaje (Melee / Ranged / Champion / Giant / Legend)
+    w.enemies.forEach(e => {
+        const sc = (e.isLegend ? 1.55 : e.variant === 'giant' ? 1.38 : e.variant === 'champion' ? 1.15 : 0.95) * (e.scMul || 1);
+        const bodyCol = e.isLegend ? '#7f1d1d' : e.variant === 'giant' ? '#7c2d12' : e.variant === 'champion' ? '#92400e' : (e.body || '#3f3f46');
+        const ringCol = e.isLegend ? '#f43f5e' : e.variant === 'giant' ? '#fb923c' : e.variant === 'champion' ? '#fbbf24' : null;
+        const wpnMob = e.archetype === 'ranged' ? 'bow' : 'sword';
+
+        if (e.icon) {
+            ctx.save(); ctx.textAlign = 'center';
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.beginPath(); ctx.ellipse(e.x, e.y + e.rad * 0.7, e.rad * 0.9, e.rad * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.font = `${Math.round(26 * sc)}px sans-serif`; ctx.fillStyle = '#fff';
+            ctx.fillText(e.icon, e.x, e.y + 9 * sc);
+            if (ringCol) { ctx.strokeStyle = ringCol; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, e.rad + 4, 0, Math.PI * 2); ctx.stroke(); }
+            ctx.restore();
+        } else drawCharacterSprite(ctx, e.x, e.y, {
+            scale: sc, bodyColor: bodyCol, skinColor: e.isLegend ? '#fecaca' : (e.skin || '#d6d3d1'),
+            hairColor: '#18181b', horns: e.isLegend || e.variant === 'giant',
+            weaponType: wpnMob, angle: Math.atan2(p.y - e.y, p.x - e.x), ringColor: ringCol
+        });
+
+        // Barra de vida y nivel del mob
+        const bw = e.isLegend ? 54 : 34;
+        ctx.fillStyle = '#09090b'; ctx.fillRect(e.x - bw / 2, e.y - e.rad - 16, bw, 4);
+        ctx.fillStyle = e.isLegend ? '#f43f5e' : e.variant === 'giant' ? '#fb923c' : e.variant === 'champion' ? '#fbbf24' : '#ef4444';
+        ctx.fillRect(e.x - bw / 2, e.y - e.rad - 16, bw * Math.max(0, e.hp / e.maxHp), 4);
+
+        ctx.fillStyle = e.isLegend ? '#fda4af' : '#e7e5e4';
+        ctx.font = 'bold 9px Inter';
+        const tag = e.isLegend ? `🐉 ${e.name} [Nv.${e.level}]` : `${e.variant === 'giant' ? '[G] ' : e.variant === 'champion' ? '[C] ' : ''}${e.mobName ? e.mobName + ' ' : ''}Nv.${e.level}`;
+        ctx.fillText(tag, e.x, e.y - e.rad - 20);
+    });
+
+    // Jugador con Sprite Detallado (Raza + Túnica + Arma Visible)
+    const race = HERO_RACES.find(r => r.id === w.hero.raceId) || HERO_RACES[0];
+    drawCharacterSprite(ctx, p.x, p.y, {
+        scale: 1.05,
+        bodyColor: '#57534e',
+        skinColor: race.skin,
+        hairColor: race.hair,
+        horns: race.horns,
+        ears: race.ears,
+        weaponType: w.stats.wpnTpl.subType,
+        angle: p.angle,
+        swing: p.swingAnim,
+        walk: p.walkPhase,
+        ringColor: w.imbue ? '#fbbf24' : null
+    });
+
+    // Efectos de corte y proyectiles
+    w.slashes.forEach(s => {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 3;
+        if (s.from) {
+            ctx.beginPath(); ctx.moveTo(s.from.x, s.from.y); ctx.lineTo(s.to.x, s.to.y); ctx.stroke();
+        } else if (s.circle) {
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.rad, 0, Math.PI * 2); ctx.stroke();
+        } else {
+            ctx.beginPath(); ctx.arc(s.x, s.y, s.rad, s.ang - 0.85, s.ang + 0.85); ctx.stroke();
+        }
+    });
+
+    w.projectiles.forEach(pr => {
+        ctx.fillStyle = pr.color;
+        ctx.beginPath(); ctx.arc(pr.x, pr.y, 4.5, 0, Math.PI * 2); ctx.fill();
+    });
+
+    ctx.font = 'bold 11px Inter';
+    w.texts.forEach(t => {
+        ctx.fillStyle = t.col;
+        ctx.fillText(t.txt, t.x, t.y);
+    });
+
+    ctx.restore();
+
+    // Joystick virtual flotante
+    if (joystick.active) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(joystick.originX, joystick.originY, joystick.maxRadius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(251,191,36,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.beginPath(); ctx.arc(joystick.currX, joystick.currY, 18, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(251,191,36,0.75)'; ctx.fill();
+        ctx.restore();
+    }
+}
+
+function drawMinimapCanvas() {
+    if (!world) return;
+    const mc = document.getElementById('minimap-canvas');
+    const ctx = mc.getContext('2d');
+    const sx = mc.width / WORLD_W;
+    const sy = mc.height / WORLD_H;
+
+    if (worldMapImgReady) {
+        ctx.drawImage(worldMapImg, 0, 0, mc.width, mc.height);
+        ctx.fillStyle = 'rgba(12, 10, 9, 0.16)';
+        ctx.fillRect(0, 0, mc.width, mc.height);
+    } else {
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(0, 0, mc.width, mc.height / 2);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(0, mc.height / 2, mc.width, mc.height / 2);
+    }
+
+    // Contorno sutil de las 3 Ciudades / Safe Zones
+    Object.values(CITIES).forEach(c => {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(c.x1 * sx, c.y1 * sy, (c.x2 - c.x1) * sx, (c.y2 - c.y1) * sy);
+    });
+
+    // Radio del MiniBot si está activo
+    if (gameState.miniBotConfig.enabled) {
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(world.botCenter.x * sx, world.botCenter.y * sy, Math.max(3, gameState.miniBotConfig.radiusTiles * TILE_SIZE * sx), 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    // Punto del jugador con halo luminoso
+    const px = world.player.x * sx;
+    const py = world.player.y * sy;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.beginPath();
+    ctx.arc(px, py, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(px, py, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+}
