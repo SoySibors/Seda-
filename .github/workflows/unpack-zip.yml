@@ -1,0 +1,72 @@
+# Sube un .zip del proyecto al repo (raíz o carpeta incoming/) y este workflow:
+#   1) lo descomprime, 2) reemplaza el contenido del repo con el del .zip, 3) borra el .zip, 4) hace commit.
+name: Desempaquetar ZIP
+
+on:
+  push:
+    paths:
+      - '*.zip'
+      - 'incoming/*.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: unpack-zip
+  cancel-in-progress: false
+
+env:
+  # true  = el repo queda IDÉNTICO al zip (los archivos que ya no existan en el zip se borran)
+  # false = solo agrega/actualiza archivos, nunca borra
+  MIRROR: 'true'
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descomprimir, reemplazar y borrar el .zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=( *.zip incoming/*.zip )
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "No hay ningún .zip que procesar."
+            exit 0
+          fi
+
+          for z in "${zips[@]}"; do
+            echo "📦 Procesando: $z"
+            tmp="$(mktemp -d)"
+            unzip -q "$z" -d "$tmp"
+            rm -rf "$tmp/__MACOSX"
+
+            # Si el zip trae UNA sola carpeta raíz (ej. senda-imperial/), entra en ella
+            mapfile -t top < <(find "$tmp" -mindepth 1 -maxdepth 1)
+            if [ ${#top[@]} -eq 1 ] && [ -d "${top[0]}" ]; then root="${top[0]}"; else root="$tmp"; fi
+
+            # Seguridad: un workflow no puede modificar .github/ ni .git/ (GITHUB_TOKEN lo rechaza)
+            rm -rf "$root/.github" "$root/.git"
+
+            if [ "$MIRROR" = "true" ]; then
+              # Borra todo lo del repo salvo .git, .github, incoming y los .zip
+              find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' ! -name 'incoming' ! -name '*.zip' -exec rm -rf {} +
+            fi
+            cp -a "$root"/. ./
+
+            rm -f "$z"
+            rm -rf "$tmp"
+          done
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Sin cambios que guardar."
+          else
+            git commit -m "📦 Actualización desde ${zips[*]}"
+            git push
+          fi
