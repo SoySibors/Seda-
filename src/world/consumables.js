@@ -95,8 +95,9 @@ function selectEnemyAt(wx, wy) {
 function handleCanvasTap(cx, cy) {
     if (!world || !world.active) return;
     const c = document.getElementById('combat-canvas'), r = c.getBoundingClientRect();
-    const wx = (cx - r.left) * c.width / r.width + world.camX;
-    const wy = (cy - r.top) * c.height / r.height + world.camY;
+    const zoom = world.cameraZoom || 0.76;
+    const wx = ((cx - r.left) * c.width / r.width) / zoom + world.camX;
+    const wy = ((cy - r.top) * c.height / r.height) / zoom + world.camY;
     // Los NPC son interactivos al tocarlos; el servicio exige proximidad física.
     if (typeof handleCityNpcTap === 'function' && handleCityNpcTap(wx, wy)) return;
     selectEnemyAt(wx, wy);

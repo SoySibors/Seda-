@@ -8,31 +8,31 @@ function openWorldBigMapModal() {
     if (!world) return;
     const p = world.player;
     const zInfo = getZoneInfoAt(p.x, p.y);
-    openAppModal('Mapa del Continente (En Vivo)', `
-        <div class="space-y-2.5 text-xs">
-            <div class="relative w-full max-w-[270px] mx-auto aspect-[9/16] bg-stone-950 rounded-2xl border-2 border-amber-500/60 overflow-hidden shadow-2xl">
-                <img src="${WORLD_MAP_URL}" alt="Mapa Imperial" class="w-full h-full object-fill block select-none pointer-events-none">
-
-                <!-- Etiquetas de Regiones -->
-                <div class="absolute top-1.5 right-2 bg-stone-950/80 border border-emerald-400/40 px-1.5 py-0.5 rounded text-[9px] font-extrabold text-emerald-300 shadow">NORTE • Nv. 1–40</div>
-                <div class="absolute bottom-1.5 left-2 bg-stone-950/80 border border-orange-400/40 px-1.5 py-0.5 rounded text-[9px] font-extrabold text-orange-300 shadow">SUR • Nv. 41–80</div>
-
-                <!-- Marcadores de las 3 Ciudades -->
-                <div style="left:${((CITIES.north.x1 + CITIES.north.x2)/2 / WORLD_W)*100}%; top:${((CITIES.north.y1 + CITIES.north.y2)/2 / WORLD_H)*100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 bg-stone-950/85 border border-amber-400/70 px-1.5 py-0.5 rounded text-[8px] font-extrabold text-amber-200 whitespace-nowrap shadow">🏯 Bastión Norte</div>
-                <div style="left:${((CITIES.center.x1 + CITIES.center.x2)/2 / WORLD_W)*100}%; top:${((CITIES.center.y1 + CITIES.center.y2)/2 / WORLD_H)*100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 bg-stone-950/85 border border-amber-400/70 px-1.5 py-0.5 rounded text-[8px] font-extrabold text-amber-200 whitespace-nowrap shadow">🏯 Encrucijada</div>
-                <div style="left:${((CITIES.south.x1 + CITIES.south.x2)/2 / WORLD_W)*100}%; top:${((CITIES.south.y1 + CITIES.south.y2)/2 / WORLD_H)*100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 bg-stone-950/85 border border-amber-400/70 px-1.5 py-0.5 rounded text-[8px] font-extrabold text-amber-200 whitespace-nowrap shadow">🏯 Fortaleza Sur</div>
-
-                <!-- Posición actual del jugador -->
-                <div style="left:${(p.x / WORLD_W) * 100}%; top:${(p.y / WORLD_H) * 100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none">
-                    <span class="w-4 h-4 rounded-full bg-sky-400 border-2 border-white shadow-[0_0_10px_#38bdf8] animate-pulse block"></span>
-                    <span class="mt-0.5 px-1 rounded bg-sky-950/90 border border-sky-400 text-[8px] font-extrabold text-sky-200 whitespace-nowrap">Tú</span>
+    openAppModal('Mapa del Continente', `
+        <div class="modal-map-layout">
+            <div class="modal-map-frame">
+                <div class="modal-map-portrait">
+                    <img src="${WORLD_MAP_URL}" alt="Mapa Imperial" class="w-full h-full object-fill block select-none pointer-events-none">
+                    <div class="absolute top-2 right-2 bg-stone-950/90 border border-emerald-400/50 px-2 py-1 rounded text-[9px] font-extrabold text-emerald-200">NORTE · Nv. 1–40</div>
+                    <div class="absolute bottom-2 left-2 bg-stone-950/90 border border-orange-400/50 px-2 py-1 rounded text-[9px] font-extrabold text-orange-200">SUR · Nv. 41–80</div>
+                    <div style="left:${((CITIES.north.x1 + CITIES.north.x2)/2 / WORLD_W)*100}%; top:${((CITIES.north.y1 + CITIES.north.y2)/2 / WORLD_H)*100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 bg-stone-950/90 border border-amber-400 px-1.5 py-0.5 rounded text-[8px] font-bold text-amber-100 whitespace-nowrap">Bastión Norte</div>
+                    <div style="left:${((CITIES.center.x1 + CITIES.center.x2)/2 / WORLD_W)*100}%; top:${((CITIES.center.y1 + CITIES.center.y2)/2 / WORLD_H)*100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 bg-stone-950/90 border border-amber-400 px-1.5 py-0.5 rounded text-[8px] font-bold text-amber-100 whitespace-nowrap">Encrucijada</div>
+                    <div style="left:${((CITIES.south.x1 + CITIES.south.x2)/2 / WORLD_W)*100}%; top:${((CITIES.south.y1 + CITIES.south.y2)/2 / WORLD_H)*100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 bg-stone-950/90 border border-amber-400 px-1.5 py-0.5 rounded text-[8px] font-bold text-amber-100 whitespace-nowrap">Fortaleza Sur</div>
+                    <div style="left:${(p.x / WORLD_W) * 100}%; top:${(p.y / WORLD_H) * 100}%;" class="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none">
+                        <span class="w-3.5 h-3.5 rounded-full bg-sky-400 border-2 border-white shadow-[0_0_10px_#38bdf8] animate-pulse block"></span><span class="mt-0.5 px-1 rounded bg-sky-950/95 border border-sky-400 text-[8px] font-extrabold text-sky-100">Tú</span>
+                    </div>
                 </div>
             </div>
-            <div class="bg-stone-950 border border-stone-800 rounded-xl p-2.5 flex items-center justify-between text-[11px]">
-                <span>Zona: <b class="text-amber-300">${zInfo.name}</b></span>
-                <span>Coords: <b class="text-sky-300">X:${Math.floor(p.x / TILE_SIZE)} Y:${Math.floor(p.y / TILE_SIZE)}</b></span>
-            </div>
-            <p class="text-[10px] text-stone-400">La ubicación exacta de los Legends no aparece marcada; explora cada región para cazarlos.</p>
+            <aside class="modal-map-info">
+                <div class="bg-stone-950 border border-stone-700 rounded-xl p-3"><div class="text-[9px] uppercase tracking-widest text-stone-500">Tu ubicación</div><div class="text-lg font-bold text-amber-300 mt-1">${zInfo.name}</div><div class="text-xs text-sky-300 mt-1">X: ${Math.floor(p.x / TILE_SIZE)} · Y: ${Math.floor(p.y / TILE_SIZE)}</div></div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div class="map-city-chip"><b>Bastión Norte</b><small>Niveles 1–40</small></div>
+                    <div class="map-city-chip"><b>Encrucijada</b><small>Centro imperial</small></div>
+                    <div class="map-city-chip"><b>Fortaleza Sur</b><small>Niveles 41–80</small></div>
+                </div>
+                <p class="text-xs text-stone-400 leading-relaxed">El mapa conserva su orientación geográfica vertical. El panel se adapta al formato horizontal del teléfono para que puedas consultar tu posición sin reducir el mapa a una miniatura.</p>
+                <p class="text-[10px] text-stone-500">La ubicación exacta de los Legends no aparece marcada; explora cada región para encontrarlos.</p>
+            </aside>
         </div>
     `);
 }

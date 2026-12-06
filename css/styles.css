@@ -59,3 +59,102 @@ html, body { width:100%; min-height:100%; overscroll-behavior:none; }
   #combat-screen .fixed.top-2.right-2 { top: max(6px, env(safe-area-inset-top)); }
   #combat-screen .fixed.bottom-0 { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
 }
+
+/* =====================================================================
+   7.0.2 — reconstrucción de experiencia: mundo primero, paneles completos
+   ===================================================================== */
+html, body { height:100%; min-height:100%; }
+body { overflow:hidden; }
+#screen-charselect { overflow:hidden; }
+#main-app { display:none !important; }
+.charselect-screen { max-width:1200px !important; height:100dvh; min-height:0 !important; }
+.charselect-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:10px; }
+.charselect-grid > .card-sro { min-width:0; }
+
+/* Paneles modales inmersivos: cabecera fija y contenido desplazable. */
+.app-modal { background:rgba(5,5,5,.94); backdrop-filter:blur(12px); }
+.app-modal-panel {
+  width:100%; height:100dvh; max-width:none; max-height:none;
+  display:flex; flex-direction:column; overflow:hidden;
+  background:linear-gradient(145deg,#1c1917 0%,#0c0a09 75%);
+  border:0; border-radius:0; box-shadow:0 0 50px #000b;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.app-modal-header {
+  position:relative; z-index:3; flex:0 0 auto; min-height:58px;
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:8px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));
+  background:rgba(12,10,9,.98); border-bottom:1px solid rgba(217,119,6,.35);
+  box-shadow:0 5px 18px #0006;
+}
+.modal-close { width:42px; height:42px; flex:0 0 42px; border-radius:13px; background:#292524; border:1px solid #57534e; color:#f5d6a0; font-size:18px; font-weight:800; }
+.modal-close:active { transform:scale(.94); background:#78350f; }
+.app-modal-content { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding:14px max(14px,env(safe-area-inset-right)) 22px max(14px,env(safe-area-inset-left)); }
+.app-modal-content > * { max-width:1180px; margin-left:auto; margin-right:auto; }
+.app-modal-content button { touch-action:manipulation; }
+
+/* Mapa geográfico vertical dentro de una interfaz horizontal. */
+.modal-map-layout { display:grid; grid-template-columns:minmax(150px,.36fr) minmax(0,.64fr); gap:clamp(12px,2.5vw,28px); align-items:center; width:100%; max-width:1100px; min-height:100%; margin:0 auto; }
+.modal-map-frame { display:flex; align-items:center; justify-content:center; min-width:0; }
+.modal-map-portrait { position:relative; height:min(72dvh,680px); width:auto; aspect-ratio:9/16; max-width:100%; overflow:hidden; border:2px solid rgba(217,119,6,.65); border-radius:14px; background:#0c0a09; box-shadow:0 12px 34px #0009; }
+.modal-map-info { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.map-city-chip { padding:10px 11px; border:1px solid #44403c; border-radius:11px; background:#171412; display:flex; flex-direction:column; gap:3px; }
+.map-city-chip b { color:#fcd34d; font-size:11px; }
+.map-city-chip small { color:#a8a29e; font-size:9px; }
+
+/* Ciudad: quitar controles de combate y dejar accesos de servicios esenciales. */
+.city-quick-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; width:clamp(118px,18vw,180px); }
+.city-quick-actions button { padding:7px 8px; border:1px solid rgba(217,119,6,.35); border-radius:9px; background:rgba(28,25,23,.94); color:#f5d6a0; font-size:10px; font-weight:700; text-align:left; box-shadow:0 3px 10px #0006; }
+.city-quick-actions button:active { background:#78350f; }
+#combat-screen.in-city .combat-controls { display:none !important; }
+#combat-screen.in-city #hud-buffs-row,
+#combat-screen.in-city #hud-debuffs-row,
+#combat-screen.in-city #hud-target,
+#combat-screen.in-city #hud-contracts,
+#combat-screen.in-city #hud-alerts,
+#combat-screen.in-city #hud-quest-banner,
+#combat-screen.in-city #hud-pets-bars { display:none !important; }
+#combat-screen.in-city .fixed.top-2.left-2 { max-width:30%; }
+#combat-screen.in-city #hud-hero-portrait { width:30px; height:30px; }
+#combat-screen.in-city #minimap-canvas { width:112px; height:66px; }
+
+@media (orientation:landscape) {
+  .app-modal-content { padding-top:12px; }
+  .app-modal-header { min-height:52px; }
+}
+@media (orientation:landscape) and (max-height:560px) {
+  .charselect-screen { padding:8px 14px !important; gap:8px !important; }
+  .charselect-grid > .card-sro { padding:9px !important; gap:7px !important; }
+  .charselect-grid > .card-sro svg { width:44px; height:44px; }
+  #cs-heroes-list { max-height:calc(100dvh - 120px); }
+  #combat-screen .fixed.top-2.left-2 { top:5px; left:6px; max-width:29%; }
+  #combat-screen .fixed.top-2.right-2 { top:5px; right:6px; }
+  #combat-screen #hud-hero-portrait { width:30px; height:30px; }
+  #combat-screen #minimap-canvas { width:108px; height:64px; }
+  #combat-screen .fixed.bottom-\[134px\] { bottom:78px; }
+  #combat-screen .fixed.bottom-0 { padding-top:3px; padding-bottom:max(3px,env(safe-area-inset-bottom)); gap:3px; }
+  #combat-screen .fixed.bottom-0 > div:first-child button { min-width:30px; padding-top:2px; padding-bottom:2px; }
+  #combat-screen #c-bottom-slots button { height:34px; }
+  #combat-screen #btn-bar-page, #combat-screen .fixed.bottom-0 button[onclick="triggerManualBasicAttack()"] { height:34px; padding-top:3px; padding-bottom:3px; }
+  #combat-screen .fixed.bottom-0 .text-xs { font-size:10px; }
+  #combat-screen .fixed.bottom-0 .text-\[9px\] { font-size:8px; }
+  #combat-screen.in-city .fixed.top-2.left-2 { max-width:25%; }
+  .modal-map-layout { grid-template-columns:minmax(135px,.3fr) minmax(0,.7fr); }
+  .modal-map-portrait { height:min(70dvh,430px); }
+}
+@media (orientation:portrait) and (pointer:coarse) {
+  .charselect-grid { grid-template-columns:1fr; }
+  .modal-map-layout { grid-template-columns:1fr; }
+  .modal-map-portrait { height:min(58dvh,560px); }
+}
+.city-quick-actions.hidden { display:none !important; }
+.city-quick-actions:not(.hidden) { display:grid; }
+.npc-service-layout { display:grid; grid-template-columns:minmax(220px,.75fr) minmax(0,1.25fr); gap:clamp(14px,3vw,34px); align-items:center; min-height:min(55dvh,520px); }
+.npc-service-intro { padding:clamp(14px,3vw,28px); border:1px solid rgba(217,119,6,.25); border-radius:16px; background:linear-gradient(145deg,rgba(68,45,20,.35),rgba(28,25,23,.65)); }
+.npc-service-actions { display:flex; flex-direction:column; gap:12px; width:100%; max-width:560px; }
+.npc-service-button { width:100%; min-height:54px; padding:12px 16px; border:1px solid rgba(255,255,255,.12); border-radius:12px; color:#fff; font-weight:800; font-size:13px; text-align:left; box-shadow:0 5px 16px #0005; }
+.npc-service-button:active { transform:scale(.985); filter:brightness(1.2); }
+.npc-service-button-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.npc-service-note { padding:10px 12px; border:1px solid #44403c; border-radius:10px; background:rgba(12,10,9,.65); color:#a8a29e; font-size:11px; line-height:1.5; }
+@media (orientation:portrait) { .npc-service-layout { grid-template-columns:1fr; align-content:start; min-height:0; } .npc-service-intro { padding:14px; } }

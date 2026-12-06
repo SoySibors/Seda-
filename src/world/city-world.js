@@ -274,17 +274,23 @@ function drawOpenWorldCities(ctx) {
 }
 
 function interactWithCityNpc(npc) {
-    const actions = {
-        blacksmith: `<p>Repara el equipo equipado de tu personaje.</p><button onclick="repairAllEquipped(); closeAppModal();" class="w-full py-2 rounded-lg bg-amber-700 text-white font-bold">🔨 Reparar todo</button>`,
-        merchant: `<p>Compra suministros para tu viaje.</p><div class="grid grid-cols-2 gap-2"><button onclick="openBuyModal('pot_hp_s')" class="py-2 rounded-lg bg-red-900 text-white">❤️ Poción HP</button><button onclick="openBuyModal('pot_mp_s')" class="py-2 rounded-lg bg-sky-900 text-white">💧 Poción MP</button></div>`,
-        storage: `<p>Tu baúl está compartido entre los personajes de esta cuenta.</p><button onclick="openStorageNpcModal()" class="w-full py-2 rounded-lg bg-sky-900 text-white font-bold">📦 Abrir baúl personal</button>`,
-        stable: `<p>Gestiona tus mascotas, transporte y compañeros de combate.</p><button onclick="openStableNpcModal()" class="w-full py-2 rounded-lg bg-emerald-900 text-white font-bold">🐪 Abrir establo</button>`,
-        mastery: `<p>Consulta tus maestrías y habilidades.</p><button onclick="closeAppModal(); openCombatMasteryModal()" class="w-full py-2 rounded-lg bg-indigo-900 text-white font-bold">📜 Abrir maestrías</button>`,
-        hunt: `<p>Consulta y administra tus contratos de cacería.</p><button onclick="closeAppModal(); openCombatContractsModal()" class="w-full py-2 rounded-lg bg-amber-800 text-white font-bold">🎯 Ver contratos</button>`,
-        alchemy: `<p>Accede a los oficios, fabricación y alquimia.</p><button onclick="openCraftingNpcModal()" class="w-full py-2 rounded-lg bg-emerald-900 text-white font-bold">⚗️ Abrir talleres</button>`,
-        guard: `<p>Las murallas protegen la ciudad. Solo puedes entrar o salir por las puertas abiertas.</p><p class="text-amber-300">Región: ${CITIES[npc.cityId].zoneRange}</p>`
+    const services = {
+        blacksmith: { desc:'Mantén tu equipo en condiciones antes de salir a combatir.', action:`<button onclick="repairAllEquipped(); closeAppModal();" class="npc-service-button bg-amber-800">🔨 Reparar todo el equipo</button>` },
+        merchant: { desc:'Abastécete de consumibles para tu próximo viaje.', action:`<div class="npc-service-button-grid"><button onclick="openBuyModal('pot_hp_s')" class="npc-service-button bg-red-900">❤️ Poción HP</button><button onclick="openBuyModal('pot_mp_s')" class="npc-service-button bg-sky-900">💧 Poción MP</button></div>` },
+        storage: { desc:'Guarda objetos y organiza el baúl compartido de tu cuenta.', action:`<button onclick="openStorageNpcModal()" class="npc-service-button bg-sky-900">📦 Abrir baúl personal</button>` },
+        stable: { desc:'Administra tus mascotas, transporte y compañeros de combate.', action:`<button onclick="openStableNpcModal()" class="npc-service-button bg-emerald-900">🐪 Abrir establo</button>` },
+        mastery: { desc:'Consulta tus ramas de maestría y administra tus habilidades.', action:`<button onclick="closeAppModal(); openCombatMasteryModal()" class="npc-service-button bg-indigo-900">📜 Abrir maestrías y habilidades</button>` },
+        hunt: { desc:'Acepta contratos y revisa tus objetivos de cacería.', action:`<button onclick="closeAppModal(); openCombatContractsModal()" class="npc-service-button bg-amber-800">🎯 Ver contratos de cacería</button>` },
+        alchemy: { desc:'Accede a fabricación, alquimia y oficios.', action:`<button onclick="openCraftingNpcModal()" class="npc-service-button bg-emerald-900">⚗️ Abrir talleres y oficios</button>` },
+        guard: { desc:`Las murallas protegen la ciudad. Solo puedes entrar o salir por las puertas abiertas.`, action:`<div class="npc-service-note">Región protegida: <b>${CITIES[npc.cityId].zoneRange}</b></div>` }
     };
-    openAppModal(`${npc.icon} ${npc.name}`, `<div class="space-y-3 text-sm"><p class="text-amber-300 font-bold">${npc.role}</p>${actions[npc.service] || '<p>Bienvenido, viajero.</p>'}</div>`);
+    const service = services[npc.service] || { desc:'Bienvenido, viajero. Que el camino te sea favorable.', action:'' };
+    openAppModal(`${npc.icon} ${npc.name}`, `
+        <div class="npc-service-layout">
+            <div class="npc-service-intro"><div class="text-[9px] uppercase tracking-[.2em] text-amber-500/70">Servicio de ciudad</div><h4 class="text-xl font-bold text-amber-200 mt-2">${npc.role}</h4><p class="text-sm text-stone-300 leading-relaxed mt-3">${service.desc}</p><div class="npc-service-note mt-5">Acércate a los personajes del mundo para utilizar los servicios de la ciudad.</div></div>
+            <div class="npc-service-actions">${service.action}</div>
+        </div>
+    `);
 }
 
 function handleCityNpcTap(wx, wy) {

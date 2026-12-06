@@ -12,32 +12,30 @@ function findSkillInfo(skId) {
     return null;
 }
 
-// En combate los modales son una "hoja" inferior translúcida: el juego sigue corriendo y se puede seguir jugando.
+// Los servicios se presentan como paneles de pantalla completa, con cabecera fija.
+// Así se aprovecha el formato horizontal y nunca quedan tapados por la barra de habilidades.
 function openAppModal(title, html) {
     document.getElementById('modal-title').textContent = title;
     document.getElementById('modal-content').innerHTML = html;
     const m = document.getElementById('app-modal');
-    const panel = m.firstElementChild;
-    const sheet = typeof world !== 'undefined' && world && world.active;
-    m.classList.toggle('pointer-events-none', sheet);
-    m.classList.toggle('bg-black/80', !sheet);
-    m.classList.toggle('backdrop-blur-xs', !sheet);
-    if (sheet) {
-        panel.style.cssText = 'pointer-events:auto;max-height:42vh;margin-bottom:172px;padding:12px;border-radius:18px;background:rgba(28,25,23,.96)';
-    } else {
-        panel.style.cssText = '';
-    }
     m.classList.remove('hidden');
     m.classList.add('flex');
+    document.body.classList.add('modal-open');
 }
 
 function closeAppModal() {
     const m = document.getElementById('app-modal');
     m.classList.add('hidden');
-    m.classList.remove('flex', 'pointer-events-none');
-    m.classList.add('bg-black/80', 'backdrop-blur-xs');
-    m.firstElementChild.style.cssText = '';
+    m.classList.remove('flex');
+    document.body.classList.remove('modal-open');
 }
+
+window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('app-modal');
+        if (modal && !modal.classList.contains('hidden')) closeAppModal();
+    }
+});
 
 function showToast(msg, type = 'info') {
     const box = document.getElementById('toast-container');

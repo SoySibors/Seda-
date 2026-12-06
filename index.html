@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Senda Imperial: Cap 80 (v7.0.1)</title>
+    <title>Senda Imperial: Cap 80 (v7.0.2)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
         <link rel="stylesheet" href="css/styles.css">
@@ -15,14 +15,14 @@
     <div id="toast-container" class="fixed top-12 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 pointer-events-none w-[92%] max-w-sm"></div>
 
     <!-- MODAL GENÉRICO (FUNCIONA TANTO EN CIUDAD COMO EN COMBATE) -->
-    <div id="app-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/80 backdrop-blur-xs">
-        <div class="bg-stone-900 border-t sm:border border-amber-500/40 rounded-t-3xl sm:rounded-2xl w-full max-w-md p-5 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div class="flex items-center justify-between border-b border-stone-800 pb-3">
-                <h3 id="modal-title" class="text-base font-bold text-amber-400">Detalle</h3>
-                <button type="button" onclick="closeAppModal()" class="w-8 h-8 rounded-full bg-stone-800 text-stone-300 flex items-center justify-center font-bold">✕</button>
-            </div>
-            <div id="modal-content" class="space-y-3.5 text-sm text-stone-300"></div>
-        </div>
+    <div id="app-modal" class="app-modal fixed inset-0 z-50 hidden items-stretch justify-center">
+        <section class="app-modal-panel">
+            <header class="app-modal-header">
+                <div class="min-w-0"><div class="text-[9px] uppercase tracking-[.22em] text-amber-500/70">Senda Imperial</div><h3 id="modal-title" class="text-base font-bold text-amber-300 truncate">Detalle</h3></div>
+                <button type="button" onclick="closeAppModal()" aria-label="Cerrar" class="modal-close">✕</button>
+            </header>
+            <div id="modal-content" class="app-modal-content space-y-3.5 text-sm text-stone-300"></div>
+        </section>
     </div>
 
     <!-- ==================== 1. PANTALLA LOGIN DE CUENTA ==================== -->
@@ -62,7 +62,7 @@
     </div>
 
     <!-- ==================== 2. PANTALLA SELECCIÓN / INVOCACIÓN (ESTILO MU/SRO) ==================== -->
-    <div id="screen-charselect" class="hidden min-h-screen flex flex-col max-w-lg w-full mx-auto p-4 space-y-4">
+    <div id="screen-charselect" class="hidden min-h-screen flex flex-col max-w-6xl w-full mx-auto p-3 sm:p-5 space-y-3 charselect-screen">
         <div class="flex items-center justify-between border-b border-stone-800 pb-3">
             <div>
                 <h2 class="text-lg font-bold text-amber-400">Selección de Discípulo</h2>
@@ -84,7 +84,7 @@
             </button>
         </div>
 
-        <div id="cs-heroes-list" class="flex-1 space-y-2.5 overflow-y-auto"></div>
+        <div id="cs-heroes-list" class="flex-1 space-y-2.5 overflow-y-auto charselect-grid"></div>
     </div>
 
     <!-- ==================== 3. INTERFAZ DE CIUDAD & GESTIÓN ==================== -->
@@ -217,12 +217,18 @@
                 <div id="hud-coords" class="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] font-bold text-amber-200 text-center py-0.5">X:0 Y:0</div>
             </button>
             <div id="hud-zone-tag" class="bg-stone-950/85 border border-stone-800 px-2 py-0.5 rounded-lg text-[9px] font-bold text-emerald-300 pointer-events-none">Safe Zone</div>
+            <div id="city-quick-actions" class="city-quick-actions hidden pointer-events-auto">
+                <button type="button" onclick="openCombatInventoryModal()">🎒 Bolsa</button>
+                <button type="button" onclick="openCombatStatsModal()">🧍 Personaje</button>
+                <button type="button" onclick="openCombatMasteryModal()">📖 Maestrías</button>
+                <button type="button" onclick="returnToCharSelect()">⇄ Personajes</button>
+            </div>
             <!-- Barras de Pets debajo del minimapa -->
             <div id="hud-pets-bars" class="flex flex-col gap-1 w-28 pointer-events-none"></div>
         </div>
 
         <!-- ACCESOS RÁPIDOS EN COMBATE (Inventario, Stats, Maestrías, MiniBot, AutoPot, Filtro) -->
-        <div class="fixed bottom-[134px] left-2 right-2 z-20 flex items-center justify-between gap-1 pointer-events-none">
+        <div id="combat-quick-actions" class="combat-controls fixed bottom-[134px] left-2 right-2 z-20 flex items-center justify-between gap-1 pointer-events-none">
             <div class="pointer-events-auto flex items-center gap-1">
                 <button type="button" onclick="openCombatInventoryModal()" class="px-2 py-1.5 rounded-lg bg-stone-900/90 border border-stone-700 text-[10px] font-bold text-stone-200 shadow">🎒 Bolsa</button>
                 <button type="button" onclick="openCombatStatsModal()" class="px-2 py-1.5 rounded-lg bg-stone-900/90 border border-stone-700 text-[10px] font-bold text-stone-200 shadow">📊 Stats</button>
@@ -237,7 +243,7 @@
         </div>
 
         <!-- BARRA INFERIOR FIJA Y ORDENADA (Consumibles + 5 Ataques + 5 Bufos/Imbues + Básico) -->
-        <div class="fixed bottom-0 inset-x-0 z-20 bg-stone-950/92 backdrop-blur-md border-t border-stone-800 px-2 pt-1.5 safe-bottom space-y-1.5">
+        <div id="combat-bottom-bar" class="combat-controls fixed bottom-0 inset-x-0 z-20 bg-stone-950/92 backdrop-blur-md border-t border-stone-800 px-2 pt-1.5 safe-bottom space-y-1.5">
             <!-- Fila 1: Consumibles (HP, MP, Pills S/M/L, Cura Pet, Comida Pet, Retorno) -->
             <div class="flex items-center justify-between gap-1 overflow-x-auto">
                 <button type="button" onclick="useCombatConsumable('hp')" class="flex-1 min-w-[42px] py-1 rounded-lg bg-red-950/90 border border-red-500/40 text-center active:scale-90">

@@ -30,3 +30,10 @@ Elige objetivo priorizando enemigos que ya te atacan y el que seleccionaste. `bo
 - Torres, edificios y NPC forman parte de la geometría sólida.
 - Los NPC se seleccionan tocando su marcador en el Canvas y el servicio solo se abre dentro del radio de interacción.
 - Las fachadas y puertas son decoración visual; los edificios siguen siendo estructuras cerradas y no tienen interiores transitables en esta entrega.
+
+
+## Experiencia horizontal 7.0.2
+
+La pantalla de selección es el último paso antes del mundo: `enterCityWithHero()` selecciona al personaje y llama a `launchOpenWorld(currentCityId, 'inside')`. `#main-app` queda desactivado visualmente para que el hub estático no vuelva a mostrarse. La navegación de servicios ocurre mediante NPC físicos y modales de pantalla completa.
+
+La cámara usa `world.cameraZoom` para ampliar el área visible; `handleCanvasTap()` revierte ese zoom al convertir coordenadas de pantalla a coordenadas del mundo. El HUD cambia según `getZoneInfoAt()`: dentro de una ciudad se ocultan controles de combate y se muestran accesos de ciudad. El mapa conserva la orientación vertical de su geografía, pero se presenta junto a un panel informativo horizontal.

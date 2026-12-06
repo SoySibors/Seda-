@@ -55,7 +55,7 @@ function launchOpenWorld(cityId, doorId) {
         texts: [],
         spawnCd: 0,
         lastTime: performance.now(),
-        target: null, catchup: 0, viewShift: 0, fast: false, cu: null, camX: 0, camY: 0
+        target: null, catchup: 0, viewShift: 0, cameraZoom: 0.72, fast: false, cu: null, camX: 0, camY: 0
     };
 
     // Instanciar Legends vivos en el mapa (Unicos reales: alto alcance, daño devastador y area)

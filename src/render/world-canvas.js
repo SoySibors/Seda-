@@ -7,18 +7,23 @@ function drawWorldCanvas() {
     const ctx = canvas.getContext('2d');
     const p = w.player;
     const zInfo = getZoneInfoAt(p.x, p.y);
+    const screen = document.getElementById('combat-screen');
+    if (screen) screen.classList.toggle('in-city', !!zInfo.insideCity);
+    const cityActions = document.getElementById('city-quick-actions');
+    if (cityActions) cityActions.classList.toggle('hidden', !zInfo.insideCity);
 
-    // Si hay un modal abierto, el jugador sube en pantalla para seguir viendo la acción
-    const sheetOpen = !document.getElementById('app-modal').classList.contains('hidden');
-    w.viewShift = (w.viewShift || 0) + ((sheetOpen ? canvas.height * 0.2 : 0) - (w.viewShift || 0)) * 0.15;
-    const camX = p.x - canvas.width / 2;
-    const camY = p.y - canvas.height / 2 + w.viewShift;
-    w.camX = camX; w.camY = camY;
+    // Cámara más alejada: muestra más calle, arquitectura y entorno sin cambiar las coordenadas del mundo.
+    const zoom = w.cameraZoom || 0.76;
+    const viewW = canvas.width / zoom, viewH = canvas.height / zoom;
+    const camX = p.x - viewW / 2;
+    const camY = p.y - viewH / 2;
+    w.camX = camX; w.camY = camY; w.cameraZoom = zoom;
 
     ctx.fillStyle = zInfo.color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.save();
+    ctx.scale(zoom, zoom);
     ctx.translate(-camX, -camY);
 
     // Cuadrícula de celdas visibles (100px = 1 cuadro)
@@ -26,11 +31,11 @@ function drawWorldCanvas() {
     ctx.lineWidth = 1;
     const sx = Math.floor(camX / TILE_SIZE) * TILE_SIZE;
     const sy = Math.floor(camY / TILE_SIZE) * TILE_SIZE;
-    for (let x = sx; x <= camX + canvas.width + TILE_SIZE; x += TILE_SIZE) {
-        ctx.beginPath(); ctx.moveTo(x, camY); ctx.lineTo(x, camY + canvas.height); ctx.stroke();
+    for (let x = sx; x <= camX + viewW + TILE_SIZE; x += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(x, camY); ctx.lineTo(x, camY + viewH); ctx.stroke();
     }
-    for (let y = sy; y <= camY + canvas.height + TILE_SIZE; y += TILE_SIZE) {
-        ctx.beginPath(); ctx.moveTo(camX, y); ctx.lineTo(camX + canvas.width, y); ctx.stroke();
+    for (let y = sy; y <= camY + viewH + TILE_SIZE; y += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(camX, y); ctx.lineTo(camX + viewW, y); ctx.stroke();
     }
 
     // Ciudades físicas integradas al mundo abierto: calles, edificios, murallas, puertas y NPC.

@@ -97,3 +97,18 @@ Esta primera entrega de la rama 7.0 inicia la transición desde la ciudad como m
 ### Pruebas
 
 `node tests/world-cities.test.js` verifica huecos de puertas, colisiones de murallas/torres/edificios/NPC, localización e interacción con NPC por proximidad. Las pruebas de navegador existentes (`tests/smoke.py` y `tests/gameplay.py`) se mantienen para validar regresiones cuando Chromium/Playwright esté disponible.
+
+
+## Senda Imperial 7.0.2 — Mundo primero y experiencia horizontal
+
+- La selección de personaje entra directamente al mundo abierto y aparece dentro de la última ciudad guardada.
+- El antiguo hub de gestión queda desactivado; los servicios se abren hablando con NPC físicos en las ciudades.
+- Cámara alejada (zoom 0.72) y conversión de coordenadas táctiles adaptada al zoom.
+- HUD contextual: en ciudad se ocultan barras de combate y aparecen accesos compactos a Bolsa, Personaje, Maestrías y selección de personaje.
+- Modales de pantalla completa con cabecera fija y botón de cierre persistente.
+- El mapa conserva su orientación vertical, presentado en un diseño de panel horizontal con información lateral.
+- Los servicios de NPC se rediseñan en dos columnas para aprovechar el formato apaisado.
+
+### Pruebas 7.0.2
+
+Ejecutar `node tests/world-cities.test.js` y `node tests/ui-layout.test.js`. Las pruebas Playwright requieren un navegador Chromium disponible en el entorno de ejecución.
