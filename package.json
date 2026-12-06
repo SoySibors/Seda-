@@ -1,12 +1,12 @@
 {
   "name": "senda-imperial",
-  "version": "7.0.2",
+  "version": "7.0.0",
   "private": true,
-  "description": "Senda Imperial: Cap 80 — ARPG móvil horizontal de mundo abierto estilo Silkroad (HTML5 + Canvas)",
+  "description": "Senda Imperial: Cap 80 — ARPG móvil de mundo libre estilo Silkroad (HTML5 + Canvas)",
   "scripts": {
     "start": "serve . -l tcp://0.0.0.0:${PORT:-3000} --no-clipboard",
     "dev": "serve . -l tcp://0.0.0.0:3000 --no-clipboard",
-    "test": "node tests/world-cities.test.js && node tests/ui-layout.test.js && python3 tests/smoke.py http://localhost:3000/index.html && python3 tests/gameplay.py http://localhost:3000/index.html"
+    "test": "python3 tests/smoke.py http://localhost:3000/index.html && python3 tests/gameplay.py http://localhost:3000/index.html && python3 tests/city.py http://localhost:3000/index.html"
   },
   "dependencies": {
     "serve": "^14.2.4"

@@ -105,58 +105,6 @@ function renderItemStatSummary(it, compareTo = null) {
     `;
 }
 
-function openItemDetailModal(source, uid) {
-    const list = source === 'inv' ? gameState.inventory : gameState.storage;
-    const it = list.find(x => x.uid === uid);
-    if (!it) return;
-    const tpl = ITEM_TEMPLATES[it.templateId];
-    const hero = getActiveHero();
-    const equippedItem = (tpl.slotType && hero) ? hero.equipment[tpl.slotType] : null;
-
-    let mainAction = '';
-    if (tpl.cat === 'pet' && hero) {
-        mainAction = `<button type="button" onclick="activatePetFromInv('${uid}')" class="w-full py-2.5 rounded-xl bg-emerald-600 text-stone-950 font-bold text-xs">🐾 Activar Mascota en ${hero.name}</button>`;
-    } else if (tpl.slotType && hero) {
-        const okLvl = hero.level >= tpl.reqLvl;
-        mainAction = `<button type="button" onclick="equipItemFromInv('${uid}')" ${!okLvl ? 'disabled' : ''} class="w-full py-2.5 rounded-xl font-bold text-xs ${okLvl ? 'bg-emerald-600 text-stone-950' : 'bg-stone-800 text-stone-500'}">
-            ${okLvl ? `Equipar en ${hero.name}` : `Requiere Nivel ${tpl.reqLvl}`}
-        </button>`;
-    }
-
-    const moveAction = source === 'inv'
-        ? `<button type="button" onclick="moveItemBetweenContainers('inv','storage','${uid}')" class="w-full py-2 rounded-xl bg-stone-800 border border-sky-500/30 text-sky-300 font-bold text-xs">📦 Guardar en Baúl (Storage)</button>`
-        : `<button type="button" onclick="moveItemBetweenContainers('storage','inv','${uid}')" class="w-full py-2 rounded-xl bg-stone-800 border border-amber-500/30 text-amber-300 font-bold text-xs">🎒 Sacar a Bolsa</button>`;
-
-    const bodyHtml = tpl.slotType ? `
-        <div class="grid grid-cols-2 gap-2">
-            <div class="bg-stone-950 border border-amber-500/40 rounded-xl p-2.5">
-                <span class="text-[9px] uppercase font-extrabold text-amber-400 block mb-1">Seleccionado</span>
-                ${renderItemStatSummary(it, equippedItem)}
-            </div>
-            <div class="bg-stone-950 border border-stone-800 rounded-xl p-2.5">
-                <span class="text-[9px] uppercase font-extrabold text-stone-400 block mb-1">Equipado Actual</span>
-                ${renderItemStatSummary(equippedItem, null)}
-            </div>
-        </div>
-    ` : `
-        <div class="bg-stone-950 border border-stone-800 rounded-xl p-3 space-y-1">
-            ${renderItemStatSummary(it, null)}
-            ${tpl.desc ? `<div class="text-stone-400 pt-1">${tpl.desc}</div>` : ''}
-        </div>
-    `;
-
-    openAppModal(`${tpl.icon} ${tpl.name} ${it.plus ? `+${it.plus}` : ''}`, `
-        <div class="space-y-2.5 text-xs">
-            ${bodyHtml}
-            ${source === 'inv' ? mainAction : ''}
-            ${moveAction}
-            <button type="button" onclick="sellOneItem('${source}','${uid}')" class="w-full py-2 rounded-xl bg-stone-800 border border-amber-500/30 text-amber-300 font-bold text-xs">
-                🪙 Vender 1 (+${getItemSellPrice(it)} Oro)
-            </button>
-        </div>
-    `);
-}
-
 function equipItemFromInv(uid) {
     const hero = getActiveHero();
     const it = gameState.inventory.find(x => x.uid === uid);
@@ -190,7 +138,7 @@ function equipItemFromInv(uid) {
     gameState.inventory = gameState.inventory.filter(x => x.uid !== uid);
 
     saveGame();
-    closeAppModal();
+    panelBack();
     refreshAllUI();
     showToast(`Equipado: ${tpl.name}`, 'success');
 }
@@ -205,7 +153,7 @@ function activatePetFromInv(uid) {
     if (tpl.petType === 'attack') hero.pets.attack = { hp: 450, maxHp: 450, energy: 100, maxEnergy: 100, dead: false };
     gameState.inventory = gameState.inventory.filter(x => x.uid !== uid);
     saveGame();
-    closeAppModal();
+    panelBack();
     refreshAllUI();
     showToast(`${tpl.icon} ${tpl.name} activado.`, 'success');
 }
@@ -224,7 +172,7 @@ function moveItemBetweenContainers(fromKey, toKey, uid) {
         fromArr.splice(idx, 1);
     }
     saveGame();
-    closeAppModal();
+    panelBack();
     refreshAllUI();
 }
 
@@ -287,13 +235,10 @@ function sellOneItem(source, uid) {
     it.qty = (it.qty || 1) - 1;
     if (it.qty <= 0) arr.splice(arr.findIndex(x => x.uid === uid), 1);
     saveGame();
-    closeAppModal();
+    panelBack();
     refreshAllUI();
     showToast(`Vendido por +${gain} 🪙`, 'info');
 }
-
-function setShopCat(c) { uiState.shopCat = c; uiState.shopScroll = 0; refreshAllUI(); }
-function setShopDeg(d) { uiState.shopDeg = d; uiState.shopScroll = 0; refreshAllUI(); }
 
 function buyFromMerchant(tplId, qty = 1) {
     const tpl = ITEM_TEMPLATES[tplId];

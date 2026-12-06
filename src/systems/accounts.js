@@ -108,7 +108,8 @@ function logoutAccount() {
     currentAccountId = null;
     gameState = null;
     document.getElementById('screen-charselect').classList.add('hidden');
-    document.getElementById('main-app').classList.add('hidden');
+    if (typeof world !== 'undefined' && world && world.active) leaveWorld();
+    document.getElementById('combat-screen').classList.add('hidden');
     document.getElementById('screen-login').classList.remove('hidden');
     renderSavedAccountsChips();
 }

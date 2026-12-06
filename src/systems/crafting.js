@@ -128,7 +128,7 @@ function startMerchantRun() {
         showToast('Activa un Pet de Transporte vivo en el Establo para iniciar ruta.', 'error');
         return;
     }
-    const fromCity = gameState.currentCityId;
+    const fromCity = (typeof PANEL !== 'undefined' && PANEL && PANEL.cityId) || getHeroCityId();
     const toCity = fromCity === 'north' ? 'center' : fromCity === 'center' ? 'south' : 'center';
     const baseReward = fromCity === 'center' || toCity === 'south' ? 1400 : 650;
     gameState.merchantQuest = { fromCity, toCity, baseReward, arrived: false };

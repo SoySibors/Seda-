@@ -24,7 +24,7 @@ with sync_playwright() as p:
         Object.values(MASTERY_BRANCHES).forEach(br => br.skills.forEach(s => { if (s.unlockLvl <= 60) h.skills[s.id] = 2; }));
         h.equipment.weapon = makeItemInstance('wpn_sword_d6', 50, 'normal', 0);
         h.atkSlots = [null, null, null, null, null, null]; h.bufSlots = [null, null, null, null, null, null];
-        launchOpenWorld('north', 'n_south');
+        enterWorldWithHero(h.id);
         world.enemies.length = 0; world.spawnCd = 999;
         world.player.x = 3000; world.player.y = 4000; world.player.hp = world.player.maxHp; world.player.mp = world.player.maxMp = 9999;
     }''')
@@ -33,7 +33,7 @@ with sync_playwright() as p:
 
     # 1) modal NO pausa el juego
     r = pg.evaluate('''() => {
-        world.spawnCd = 50; openCombatInventoryModal();
+        world.spawnCd = 50; openInventoryModal();
         const m = document.getElementById('app-modal'), panel = m.firstElementChild;
         const before = world.spawnCd; for (let i = 0; i < 20; i++) tickWorld(0.05);
         const out = { running: before - world.spawnCd, sheet: m.classList.contains('pointer-events-none'), panelPE: panel.style.pointerEvents };
@@ -82,9 +82,9 @@ with sync_playwright() as p:
         const inv = gameState.inventory; inv.length = 0;
         const better = makeItemInstance('wpn_sword_d6', 100, 'sun', 5), worse = makeItemInstance('wpn_sword_d1', 10, 'normal', 0);
         addItemToContainer(inv, MAX_INVENTORY_SLOTS, better); addItemToContainer(inv, MAX_INVENTORY_SLOTS, worse);
-        openCombatInventoryModal('gear');
+        openInventoryModal('gear');
         const list = document.getElementById('modal-content').innerHTML;
-        openCombatItemDetail(inv[0].uid);
+        panelSub({ type: 'item', src: 'inv', uid: inv[0].uid });
         const det = document.getElementById('modal-content').innerText;
         closeAppModal();
         return { up: list.includes('▲'), down: list.includes('▼'), first: ITEM_TEMPLATES[inv.find(i => i.plus === 5).templateId].name, det };
@@ -94,7 +94,7 @@ with sync_playwright() as p:
 
     # 5) Maestrías en combate: descripciones y barra
     r = pg.evaluate('''() => {
-        openCombatMasteryModal('blade'); const t = document.getElementById('modal-content').innerText;
+        openMasteryModal('blade'); const t = document.getElementById('modal-content').innerText;
         const h = getActiveHero(); h.atkSlots = [null, null, null, null, null, null]; combatToggleBar('b_soul'); const on = h.atkSlots.includes('b_soul');
         combatToggleBar('b_soul'); const off = !h.atkSlots.includes('b_soul'); closeAppModal();
         return { desc: t.includes('Corte frontal') && t.includes('Daño ×'), on, off };

@@ -24,16 +24,11 @@ Opcionales, repetibles, hasta 3 activos, por zona. Recompensan oro, EXP y materi
 ## Bot (src/world/loop.js + src/world/skills.js)
 Elige objetivo priorizando enemigos que ya te atacan y el que seleccionaste. `botShouldCast()` valida alcance real (`getSkillReach`), reserva 10% de MP para bufos y guarda las skills con `pow × hits ≥ 4` para Champion/Giant/Legend o ≥3 enemigos.
 
+## Ciudades, muros y NPCs (src/data/world.js)
+`CITIES` define cada ciudad (rectángulo y puertas). `buildCityData()` calcula `spawn`, la fila de NPCs (`NPC_DEFS`) y los muros (`CITY_WALLS`) con un hueco de `CITY_GATE_W` en cada puerta. `moveWithWalls()` mueve cualquier entidad deslizándola por los muros (jugador, bot, enemigos, empujes y dash). Para cambiar un servicio de NPC, edita `NPC_DEFS`; su panel vive en `src/ui/npc-panels.js`.
 
-## Ciudades físicas 7.0.1 (`src/world/city-world.js`)
-- Las murallas están divididas en segmentos; los huecos de puerta son corredores transitables.
-- Torres, edificios y NPC forman parte de la geometría sólida.
-- Los NPC se seleccionan tocando su marcador en el Canvas y el servicio solo se abre dentro del radio de interacción.
-- Las fachadas y puertas son decoración visual; los edificios siguen siendo estructuras cerradas y no tienen interiores transitables en esta entrega.
+## Paneles (src/ui/panels.js)
+`openPanel(id, opts)` guarda `PANEL` y `renderPanel()` lo dibuja con `PANELS[id]`. Las sub-vistas (detalle de ítem, selector de slot) son `PANEL.sub`. `refreshAllUI()` redibuja el panel abierto, así que las acciones no necesitan cerrar ni reabrir modales. Un modal suelto (p. ej. cantidad de compra) abierto sobre un panel devuelve al panel al cerrarse.
 
-
-## Experiencia horizontal 7.0.2
-
-La pantalla de selección es el último paso antes del mundo: `enterCityWithHero()` selecciona al personaje y llama a `launchOpenWorld(currentCityId, 'inside')`. `#main-app` queda desactivado visualmente para que el hub estático no vuelva a mostrarse. La navegación de servicios ocurre mediante NPC físicos y modales de pantalla completa.
-
-La cámara usa `world.cameraZoom` para ampliar el área visible; `handleCanvasTap()` revierte ese zoom al convertir coordenadas de pantalla a coordenadas del mundo. El HUD cambia según `getZoneInfoAt()`: dentro de una ciudad se ocultan controles de combate y se muestran accesos de ciudad. El mapa conserva la orientación vertical de su geografía, pero se presenta junto a un panel informativo horizontal.
+## Guardado de posición
+`persistHeroPos()` guarda `hero.pos` (null si estás muerto) y `hero.lastCity`. `launchWorld()` restaura la posición o usa el `spawn` de la última ciudad.

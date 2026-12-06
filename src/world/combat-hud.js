@@ -45,6 +45,8 @@ function applyDamageToPlayer(rawDmg, debuff) {
     if (p.hp <= 0) {
         p.hp = 0;
         w.dead = true;
+        w.hero.pos = null;   // si cierras el juego muerto, reaparecerás en la ciudad
+        saveGame();
         const phx = getInvCount('phoenix_feather');
         document.getElementById('death-phx-qty').textContent = phx;
         const btn = document.getElementById('btn-phoenix-revive');
@@ -186,22 +188,43 @@ function updateCombatHUD(zInfo) {
         : 'px-2.5 py-1.5 rounded-lg bg-stone-800/95 border border-stone-600 text-[10px] font-extrabold text-stone-200 shadow';
 }
 
+// "Volver a la ciudad": Retorno o botón tras caer. El mundo sigue activo; solo te teletransporta a tu última ciudad.
 function returnToCityFromWorld(msg) {
-    if (!world || !world.active) return;
-    const cityId = gameState.currentCityId || 'north';
-    const spawn = CITY_LAYOUTS[cityId]?.spawn || CITY_LAYOUTS.north.spawn;
+    if (!world) return;
+    const w = world, h = w.hero, p = w.player;
+    const city = CITIES[h.lastCity] || CITIES.north;
     document.getElementById('channel-bar-box').classList.add('hidden');
     document.getElementById('death-overlay').classList.add('hidden');
     document.getElementById('death-overlay').classList.remove('flex');
-    document.getElementById('catchup-banner').classList.add('hidden');
-    closeAppModal();
-    world.player.x = spawn.x; world.player.y = spawn.y;
-    world.player.hp = world.player.maxHp; world.player.mp = world.player.maxMp;
-    world.player.debuffs = { burn:0, slow:0, shock:0, poison:0, stun:0, knockdown:0 };
-    world.botCenter = { x:spawn.x, y:spawn.y };
-    world.target = null; world.channelingReturn = 0; world.dead = false;
-    world.enemies.forEach(e => { e.aggroed = false; });
-    joystick.active = false; joystick.dx = 0; joystick.dy = 0;
+    closePanel();
+    if (w.dead || p.hp <= 0) {
+        p.hp = Math.max(1, Math.round(p.maxHp * 0.5));
+        p.mp = Math.round(p.maxMp * 0.5);
+    }
+    w.dead = false; w.channelingReturn = 0; w.target = null;
+    w.projectiles.length = 0; w.slashes.length = 0;
+    Object.keys(p.debuffs).forEach(k => { p.debuffs[k] = 0; });
+    p.x = city.spawn.x; p.y = city.spawn.y;
+    w.botCenter = { x: p.x, y: p.y };
+    h.pos = { x: Math.round(p.x), y: Math.round(p.y) };
     saveGame();
-    showToast(msg, 'success');
+    refreshAllUI();
+    showToast(msg, 'info');
+}
+
+// Sale del mundo (cambiar de héroe / cerrar sesión): guarda la posición y detiene la simulación.
+function leaveWorld() {
+    if (!world) return;
+    persistHeroPos();
+    document.getElementById('channel-bar-box').classList.add('hidden');
+    document.getElementById('death-overlay').classList.add('hidden');
+    document.getElementById('death-overlay').classList.remove('flex');
+    closePanel();
+    document.getElementById('catchup-banner').classList.add('hidden');
+    setWakeLock(false); stopBackgroundTicker();
+    world.active = false;
+    if (worldLoopId) cancelAnimationFrame(worldLoopId);
+    world = null;
+    joystick.active = false;
+    document.getElementById('combat-screen').classList.add('hidden');
 }

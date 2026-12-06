@@ -29,9 +29,7 @@ with sync_playwright() as p:
         h.equipment.weapon = makeItemInstance('wpn_sword_d8', 50, 'normal', 0);
         out.skillsCount = Object.values(MASTERY_BRANCHES).reduce((a, b) => a + b.skills.length, 0);
         refreshAllUI();
-        out.masteryHTML = document.getElementById('mastery-skills-box').innerHTML.length;
-        uiState.selectedMastery = 'blade'; refreshAllUI();
-        out.statLineSample = document.getElementById('mastery-skills-box').innerText.slice(0, 300);
+        openMasteryModal('blade'); out.statLineSample = document.getElementById('modal-content').innerText.slice(0, 300); closePanel();
         return out;
     }''')
     print(json.dumps(r, ensure_ascii=False)[:900])
@@ -41,7 +39,7 @@ with sync_playwright() as p:
         const log = [];
         const wp = { blade: 'wpn_sword_d8', dragon: 'wpn_spear_d8', wind: 'wpn_bow_d8', fire: 'wpn_sword_d8', frost: 'wpn_sword_d8', thunder: 'wpn_sword_d8', qi: 'wpn_sword_d8' };
         const h = getActiveHero();
-        launchOpenWorld('north', 'n_south');
+        enterWorldWithHero(h.id);
         for (const br of Object.values(MASTERY_BRANCHES)) {
             h.equipment.weapon = makeItemInstance(wp[br.id], 50, 'normal', 0);
             h.equipment.shield = null;
@@ -89,8 +87,7 @@ with sync_playwright() as p:
         gameState.contracts.q1.kills = 999;
         const g0 = gameState.resources.gold;
         claimHuntQuest('q1');
-        refreshAllUI();
-        return { activos: Object.keys(gameState.contracts), oro: gameState.resources.gold - g0, card: document.getElementById('world-quests-card').innerText.slice(0, 160) };
+        return { activos: Object.keys(gameState.contracts), oro: gameState.resources.gold - g0 };
     }''')
     print('TABLON', q)
     print('ERRORES JS:', errs)

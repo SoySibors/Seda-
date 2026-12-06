@@ -7,23 +7,18 @@ function drawWorldCanvas() {
     const ctx = canvas.getContext('2d');
     const p = w.player;
     const zInfo = getZoneInfoAt(p.x, p.y);
-    const screen = document.getElementById('combat-screen');
-    if (screen) screen.classList.toggle('in-city', !!zInfo.insideCity);
-    const cityActions = document.getElementById('city-quick-actions');
-    if (cityActions) cityActions.classList.toggle('hidden', !zInfo.insideCity);
 
-    // Cámara más alejada: muestra más calle, arquitectura y entorno sin cambiar las coordenadas del mundo.
-    const zoom = w.cameraZoom || 0.76;
-    const viewW = canvas.width / zoom, viewH = canvas.height / zoom;
-    const camX = p.x - viewW / 2;
-    const camY = p.y - viewH / 2;
-    w.camX = camX; w.camY = camY; w.cameraZoom = zoom;
+    // Si hay un modal abierto, el jugador sube en pantalla para seguir viendo la acción
+    const sheetOpen = !document.getElementById('app-modal').classList.contains('hidden');
+    w.viewShift = (w.viewShift || 0) + ((sheetOpen ? canvas.height * 0.2 : 0) - (w.viewShift || 0)) * 0.15;
+    const camX = p.x - canvas.width / 2;
+    const camY = p.y - canvas.height / 2 + w.viewShift;
+    w.camX = camX; w.camY = camY;
 
     ctx.fillStyle = zInfo.color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.save();
-    ctx.scale(zoom, zoom);
     ctx.translate(-camX, -camY);
 
     // Cuadrícula de celdas visibles (100px = 1 cuadro)
@@ -31,15 +26,65 @@ function drawWorldCanvas() {
     ctx.lineWidth = 1;
     const sx = Math.floor(camX / TILE_SIZE) * TILE_SIZE;
     const sy = Math.floor(camY / TILE_SIZE) * TILE_SIZE;
-    for (let x = sx; x <= camX + viewW + TILE_SIZE; x += TILE_SIZE) {
-        ctx.beginPath(); ctx.moveTo(x, camY); ctx.lineTo(x, camY + viewH); ctx.stroke();
+    for (let x = sx; x <= camX + canvas.width + TILE_SIZE; x += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(x, camY); ctx.lineTo(x, camY + canvas.height); ctx.stroke();
     }
-    for (let y = sy; y <= camY + viewH + TILE_SIZE; y += TILE_SIZE) {
-        ctx.beginPath(); ctx.moveTo(camX, y); ctx.lineTo(camX + viewW, y); ctx.stroke();
+    for (let y = sy; y <= camY + canvas.height + TILE_SIZE; y += TILE_SIZE) {
+        ctx.beginPath(); ctx.moveTo(camX, y); ctx.lineTo(camX + canvas.width, y); ctx.stroke();
     }
 
-    // Ciudades físicas integradas al mundo abierto: calles, edificios, murallas, puertas y NPC.
-    drawOpenWorldCities(ctx);
+    // ===== Ciudades: zona segura, suelo, muros sólidos, puertas y NPCs =====
+    ctx.textAlign = 'center';
+    Object.values(CITIES).forEach(c => {
+        if (c.x2 < camX - 300 || c.x1 > camX + canvas.width + 300 || c.y2 < camY - 300 || c.y1 > camY + canvas.height + 300) return;
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+        ctx.fillRect(c.x1 - c.safePad, c.y1 - c.safePad, (c.x2 - c.x1) + c.safePad * 2, (c.y2 - c.y1) + c.safePad * 2);
+        ctx.fillStyle = '#3a342e';
+        ctx.fillRect(c.x1, c.y1, c.x2 - c.x1, c.y2 - c.y1);
+        ctx.fillStyle = '#4a4239';
+        ctx.fillRect(c.center.x - 520, c.center.y - 200, 1040, 520);
+        ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1;
+        ctx.strokeRect(c.center.x - 520, c.center.y - 200, 1040, 520);
+        ctx.fillStyle = 'rgba(251,191,36,0.6)'; ctx.font = 'bold 24px Cinzel';
+        ctx.fillText(`🏯 ${c.name}`, c.center.x, c.y1 + 90);
+
+        // Caminos hacia las puertas
+        ctx.strokeStyle = 'rgba(120,100,70,0.45)'; ctx.lineWidth = 46; ctx.lineCap = 'round';
+        c.doors.forEach(d => {
+            ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(c.center.x, c.center.y + 60); ctx.stroke();
+        });
+        ctx.lineCap = 'butt';
+
+        // Muros (sólidos: no se atraviesan)
+        CITY_WALLS.forEach(wl => {
+            if (wl.cityId !== c.id) return;
+            ctx.fillStyle = '#6b6259'; ctx.fillRect(wl.x1, wl.y1, wl.x2 - wl.x1, wl.y2 - wl.y1);
+            ctx.strokeStyle = '#292524'; ctx.lineWidth = 2; ctx.strokeRect(wl.x1, wl.y1, wl.x2 - wl.x1, wl.y2 - wl.y1);
+        });
+        // Puertas: postes y letrero
+        c.doors.forEach(d => {
+            const horiz = d.edge === 'top' || d.edge === 'bottom';
+            const g = CITY_GATE_W / 2;
+            ctx.fillStyle = '#a16207';
+            if (horiz) { ctx.fillRect(d.x - g - 12, d.y - 22, 24, 44); ctx.fillRect(d.x + g - 12, d.y - 22, 24, 44); }
+            else { ctx.fillRect(d.x - 22, d.y - g - 12, 44, 24); ctx.fillRect(d.x - 22, d.y + g - 12, 44, 24); }
+            ctx.fillStyle = '#fde68a'; ctx.font = 'bold 11px Inter';
+            ctx.fillText('🚪 PUERTA', d.x, d.y + (horiz ? (d.edge === 'top' ? -34 : 44) : 4));
+        });
+        // NPCs
+        c.npcs.forEach(n => {
+            const near = Math.hypot(n.x - p.x, n.y - p.y) <= NPC_TOUCH_RANGE;
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath(); ctx.ellipse(n.x, n.y + 16, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = n.body; ctx.beginPath(); ctx.arc(n.x, n.y - 2, 21, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = near ? '#fbbf24' : '#a8a29e'; ctx.lineWidth = near ? 3 : 2; ctx.stroke();
+            ctx.font = '24px sans-serif'; ctx.fillStyle = '#fff';
+            ctx.fillText(n.icon, n.x, n.y + 7);
+            ctx.font = 'bold 11px Inter'; ctx.fillStyle = near ? '#fde68a' : '#e7e5e4';
+            ctx.fillText(n.name, n.x, n.y - 30);
+            if (near) { ctx.font = '9px Inter'; ctx.fillStyle = '#a8a29e'; ctx.fillText('Toca para hablar', n.x, n.y + 34); }
+        });
+    });
 
     // Radio del Mini Bot si está activo
     if (gameState.miniBotConfig.enabled) {

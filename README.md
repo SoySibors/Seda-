@@ -12,13 +12,14 @@ assets/world-map.jpg  # Arte del mapa mundial
 src/
   data/               # Solo datos: ítems, skills, zonas, balance, legends
   systems/            # Lógica sin UI: cuentas, stats, inventario, oficios
-  ui/                 # Pantallas de ciudad, maestrías, modales de combate
+  ui/                 # Paneles (inventario, perfil, maestrías), modales de NPC, selección de héroe
   world/              # Mundo abierto: skills, mobs, bucle, HUD de combate
   render/             # Dibujo en canvas (sprites, mundo, minimapa)
   main.js             # Arranque
 docs/DESIGN.md        # Cómo funcionan skills, balance y contratos
 tests/smoke.py        # Skills, bufos y contratos en Chromium headless
 tests/gameplay.py     # Modales, comparación de ítems, objetivo, bot y segundo plano
+tests/city.py         # Ciudad en el mundo: muros, NPCs, paneles, guardado de posición y respawn
 ```
 
 Todos los scripts comparten el ámbito global (scripts clásicos), así que los `onclick="..."` del HTML siguen funcionando. **El orden de `<script>` en `index.html` es el orden de ejecución**: los archivos de `data/` primero.
@@ -62,12 +63,20 @@ pip install playwright && playwright install chromium
 npm start &
 python3 tests/smoke.py http://localhost:3000/index.html      # skills, bufos, Tablón
 python3 tests/gameplay.py http://localhost:3000/index.html   # jugabilidad en combate
+python3 tests/city.py http://localhost:3000/index.html       # ciudad en el mundo
 ```
 `gameplay.py` prueba: modales sin pausa, comparación de ítems, selección de objetivo, bot que solo lanza skills a su alcance, HUD de contratos y simulación en segundo plano.
 
+## La ciudad es parte del mundo (v7)
+- **No hay pantalla de ciudad**: eliges héroe y apareces en el mundo donde te quedaste. Si estabas muerto (o es un héroe nuevo) apareces en la plaza de tu última ciudad.
+- **Muros sólidos**: solo se entra y sale por las puertas. Los datos (rectángulo, puertas, NPCs) están en `src/data/world.js`; los muros se generan solos.
+- **NPCs**: toca al NPC (a menos de ~340 px) y se abre su modal. Herrero Armero (comprar/vender/reparar), Boticaria, Maestro Refinador (taller, alquimia, engarce), Establo, Baúl, Capitán de Cazadores (contratos y Legends), Gremio de Mercaderes (oficios y rutas) y Guía de Portales.
+- **Paneles unificados** (`src/ui/panels.js`): inventario + equipo en un modal vertical, perfil, maestrías y menú; funcionan igual en ciudad y en combate. Comprar, vender, reparar, refinar y reclamar contratos solo se hace con su NPC.
+- La posición se guarda cada 4 s, al ocultar la app y al cambiar de héroe.
+
 ## Jugabilidad en el mapa de combate
 - **Los modales no pausan el juego**: son una hoja inferior translúcida; la cámara sube al jugador para que sigas viendo la acción y el joystick sigue funcionando.
-- **Todo se puede ver y hacer desde el mapa**: bolsa (usar/equipar/comparar), stats, maestrías (descripciones, números y asignar a la barra) y contratos. Solo comprar, reparar, oficios y reclamar contratos requieren ciudad.
+- **Todo se puede ver y hacer desde el mapa**: bolsa (usar/equipar/comparar), perfil, maestrías (descripciones, números y asignar a la barra) y contratos. Solo comprar, reparar, oficios y reclamar contratos requieren al NPC de la ciudad.
 - **Comparar equipo**: ▲/▼ en la lista y detalle con el cambio real en tus stats (sello, +N, calidad, blues, socket y durabilidad incluidos).
 - **Objetivo**: toca un enemigo para seleccionarlo (anillo + panel con nombre, vida y debuffs). Skills y ataques básicos prefieren tu objetivo.
 - **Bot**: solo lanza una skill si el objetivo está dentro de su alcance, guarda las ultimates para jefes/grupos y usa un Retorno si se queda sin pociones.
@@ -76,39 +85,3 @@ python3 tests/gameplay.py http://localhost:3000/index.html   # jugabilidad en co
 ## Notas
 - Tailwind se carga por CDN (cómodo para prototipo). Para producción conviene compilarlo con Tailwind CLI.
 - Los saves de versiones anteriores se migran solos (`migrateLegacyItems`).
-
-## Senda Imperial 7.0.1 — Ciudades habitadas y accesibles
-
-Esta primera entrega de la rama 7.0 inicia la transición desde la ciudad como menú separado hacia ciudades físicas dentro del mismo mapa:
-
-- Las ciudades norte, central y sur se representan como espacios urbanos dentro del Canvas.
-- Murallas segmentadas con huecos reales para las puertas existentes.
-- Colisión sólida para murallas y edificios; el personaje y los enemigos no pueden atravesarlos.
-- Calles, plazas, edificios y NPC con servicios interactivos (herrero, mercader, almacenista, instructor, cacería, alquimista y cuidador de mascotas).
-- El jugador entra al mundo en la plaza de su ciudad actual y puede cruzar las puertas caminando, sin transición de escena.
-- Las fachadas urbanas incorporan techos, ventanas, puertas decorativas, plazas, adoquines, torres y umbrales de acceso.
-- Las puertas se dibujan como corredores abiertos; el contorno visual de la muralla ya no dibuja una línea atravesando el hueco.
-- Los NPC se representan como personajes, ocupan espacio y muestran una indicación de interacción al acercarse.
-- Tocar el marcador de un NPC abre su servicio solo si el personaje está físicamente cerca; si está lejos, el juego solicita acercarse.
-- Al entrar por una puerta se actualiza la ciudad actual; el pergamino de retorno y el regreso tras morir reposicionan al personaje dentro de la ciudad sin abandonar el mundo.
-- La experiencia de combate solicita orientación horizontal en móviles, bloquea la orientación cuando el navegador lo permite y adapta HUD, controles y zonas seguras al formato apaisado.
-- Los toques sobre NPC se procesan una sola vez aunque el navegador emita también un evento `click` sintético.
-
-### Pruebas
-
-`node tests/world-cities.test.js` verifica huecos de puertas, colisiones de murallas/torres/edificios/NPC, localización e interacción con NPC por proximidad. Las pruebas de navegador existentes (`tests/smoke.py` y `tests/gameplay.py`) se mantienen para validar regresiones cuando Chromium/Playwright esté disponible.
-
-
-## Senda Imperial 7.0.2 — Mundo primero y experiencia horizontal
-
-- La selección de personaje entra directamente al mundo abierto y aparece dentro de la última ciudad guardada.
-- El antiguo hub de gestión queda desactivado; los servicios se abren hablando con NPC físicos en las ciudades.
-- Cámara alejada (zoom 0.72) y conversión de coordenadas táctiles adaptada al zoom.
-- HUD contextual: en ciudad se ocultan barras de combate y aparecen accesos compactos a Bolsa, Personaje, Maestrías y selección de personaje.
-- Modales de pantalla completa con cabecera fija y botón de cierre persistente.
-- El mapa conserva su orientación vertical, presentado en un diseño de panel horizontal con información lateral.
-- Los servicios de NPC se rediseñan en dos columnas para aprovechar el formato apaisado.
-
-### Pruebas 7.0.2
-
-Ejecutar `node tests/world-cities.test.js` y `node tests/ui-layout.test.js`. Las pruebas Playwright requieren un navegador Chromium disponible en el entorno de ejecución.

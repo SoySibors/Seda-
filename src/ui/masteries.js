@@ -29,68 +29,6 @@ function skillStatLine(sk, rank) {
     return parts.join(' • ');
 }
 
-function renderMasteryTab(hero) {
-    const totalM = getTotalMasteryUsed(hero);
-    const gap = getGapMetrics(hero);
-
-    document.getElementById('mastery-header-card').innerHTML = `
-        <div class="flex items-center justify-between">
-            <div>
-                <span class="text-xs font-bold text-amber-300 block">Maestría Total: ${totalM} / ${TOTAL_MASTERY_CAP}</span>
-                <span class="text-[11px] text-emerald-300">SP Gap ${gap.gap} • EXP ${Math.round(gap.expMult * 100)}% • SP ×${gap.spMult}</span>
-            </div>
-            <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-sm font-extrabold text-amber-300">${hero.sp} SP</span>
-        </div>
-    `;
-
-    document.getElementById('mastery-pills').innerHTML = Object.values(MASTERY_BRANCHES).map(b => `
-        <button type="button" onclick="uiState.selectedMastery='${b.id}'; refreshAllUI();" class="px-3 py-2 rounded-xl text-xs font-bold shrink-0 flex items-center gap-1.5 ${uiState.selectedMastery === b.id ? 'bg-amber-600 text-stone-950' : 'bg-stone-900 border border-stone-800 text-stone-300'}">
-            <span>${b.icon}</span><span>${b.name}</span><span class="text-[10px]">(${hero.masteries[b.id] || 0})</span>
-        </button>
-    `).join('');
-
-    const b = MASTERY_BRANCHES[uiState.selectedMastery];
-    const bLvl = hero.masteries[b.id] || 0;
-    const bCost = Math.max(2, Math.floor(2 + bLvl * 1.25));
-    const canUp = bLvl < MAX_LEVEL_CAP && bLvl < hero.level && totalM < TOTAL_MASTERY_CAP && hero.sp >= bCost;
-
-    document.getElementById('mastery-skills-box').innerHTML = `
-        <div class="flex items-center justify-between border-b border-stone-800 pb-3">
-            <div>
-                <h3 class="text-base font-bold ${b.color}">${b.icon} ${b.name}</h3>
-                <p class="text-[11px] text-stone-400">${b.tag} • Nivel Rama: <b class="text-white">${bLvl}</b> / ${Math.min(MAX_LEVEL_CAP, hero.level)}</p>
-            </div>
-            <button type="button" onclick="levelUpBranch('${b.id}')" ${!canUp ? 'disabled' : ''} class="px-3 py-2 rounded-xl text-xs font-bold ${canUp ? 'bg-emerald-600 text-stone-950' : 'bg-stone-800 text-stone-500'}">
-                Subir Rama (${bCost} SP)
-            </button>
-        </div>
-        <div class="space-y-2">
-            ${b.skills.map(sk => {
-                const rank = hero.skills[sk.id] || 0;
-                const prog = getSkillProgression(sk, rank);
-                const unlocked = bLvl >= prog.reqMasteryLvl;
-                const ok = rank < prog.maxRank && unlocked && hero.sp >= prog.spCost;
-                return `
-                <div class="bg-stone-950 border border-stone-800 rounded-xl p-3 space-y-1.5">
-                    <div class="flex justify-between items-start">
-                        <div>
-                            <span class="text-xs font-bold text-stone-100">${sk.name}</span>
-                            <span class="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 uppercase">${sk.bar === 'pas' ? 'PASIVA' : sk.bar === 'buf' ? 'IMBUE/BUFO' : 'ATAQUE'}</span>
-                            <p class="text-[11px] text-stone-400 mt-0.5">${sk.desc}</p>
-                            <p class="text-[10px] text-amber-300/80 mt-0.5">${skillStatLine(sk, rank)}</p>
-                        </div>
-                        <span class="text-xs font-bold text-amber-400">R${rank}/${prog.maxRank}</span>
-                    </div>
-                    <div class="flex justify-between items-center pt-1">
-                        <span class="text-[10px] ${unlocked ? 'text-emerald-400' : 'text-stone-500'}">Req. Rama Nv.${prog.reqMasteryLvl}</span>
-                        ${rank < prog.maxRank ? `<button type="button" onclick="learnOrUpSkill('${b.id}','${sk.id}')" ${!ok ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-bold ${ok ? 'bg-amber-600 text-stone-950' : 'bg-stone-800 text-stone-500'}">${rank === 0 ? 'Aprender' : 'Subir'} (${prog.spCost} SP)</button>` : ''}
-                    </div>
-                </div>`;
-            }).join('')}
-        </div>
-    `;
-}
-
 function levelUpBranch(bId) {
     const h = getActiveHero();
     const cur = h.masteries[bId] || 0;

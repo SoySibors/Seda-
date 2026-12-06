@@ -1,20 +1,21 @@
 /* src/world/launch.js — Entrada al mundo abierto y barra de habilidades de combate */
 
-function launchOpenWorld(cityId, doorId) {
-    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) {}
+// Entra al mundo abierto con el héroe activo: reaparece donde quedó, o en su última ciudad si estaba muerto/nuevo.
+function launchWorld() {
     const hero = getActiveHero();
-    const city = CITIES[cityId];
-    const door = doorId === 'inside' ? CITY_LAYOUTS[cityId].spawn : city.doors.find(d => d.id === doorId);
-    if (!city || !door) { showToast('No se pudo localizar la entrada a la ciudad.', 'error'); return; }
+    const city = CITIES[hero.lastCity] || CITIES.north;
+    let pos = hero.pos && !hero.dead ? hero.pos : city.spawn;
+    if (!pos || !isFinite(pos.x) || !isFinite(pos.y) || wallsHit(pos.x, pos.y, 14)) pos = city.spawn;
+    hero.lastCity = hero.lastCity || city.id;
 
-    document.getElementById('main-app').classList.add('hidden');
     document.getElementById('combat-screen').classList.remove('hidden');
     document.getElementById('death-overlay').classList.add('hidden');
     document.getElementById('death-overlay').classList.remove('flex');
     document.getElementById('channel-bar-box').classList.add('hidden');
 
     const canvas = document.getElementById('combat-canvas');
-    resizeWorldCanvas();
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
     if (!canvas.dataset.bound) {
         bindWorldTouch(canvas);
         canvas.dataset.bound = '1';
@@ -34,13 +35,13 @@ function launchOpenWorld(cityId, doorId) {
         gap,
         barPage: 'atk', // 'atk' | 'buf'
         player: {
-            x: doorId === 'inside' ? door.x : door.outX, y: doorId === 'inside' ? door.y : door.outY,
+            x: pos.x, y: pos.y,
             hp: stats.maxHp, maxHp: stats.maxHp,
             mp: stats.maxMp, maxMp: stats.maxMp,
             basicCd: 0, angle: Math.PI / 2, walkPhase: 0, swingAnim: 0,
             debuffs: { burn: 0, slow: 0, shock: 0, poison: 0, stun: 0, knockdown: 0 }
         },
-        botCenter: { x: doorId === 'inside' ? door.x : door.outX, y: doorId === 'inside' ? door.y : door.outY },
+        botCenter: { x: pos.x, y: pos.y },
         atkCd: [0, 0, 0, 0, 0, 0],
         bufCd: [0, 0, 0, 0, 0, 0],
         timers: [],
@@ -55,7 +56,7 @@ function launchOpenWorld(cityId, doorId) {
         texts: [],
         spawnCd: 0,
         lastTime: performance.now(),
-        target: null, catchup: 0, viewShift: 0, cameraZoom: 0.72, fast: false, cu: null, camX: 0, camY: 0
+        target: null, catchup: 0, viewShift: 0, fast: false, cu: null, camX: 0, camY: 0
     };
 
     // Instanciar Legends vivos en el mapa (Unicos reales: alto alcance, daño devastador y area)
@@ -77,6 +78,7 @@ function launchOpenWorld(cityId, doorId) {
 
     for (let i = 0; i < 10; i++) spawnEnemyCamp();
     renderBottomSkillSlots();
+    refreshAllUI();
     if (worldLoopId) cancelAnimationFrame(worldLoopId);
     startBackgroundTicker();
     worldLoopId = requestAnimationFrame(runWorldLoop);
@@ -112,15 +114,3 @@ function renderBottomSkillSlots() {
         </button>`;
     }).join('');
 }
-
-
-function resizeWorldCanvas() {
-    const canvas = document.getElementById('combat-canvas');
-    if (!canvas) return;
-    canvas.width = Math.max(1, Math.floor(window.innerWidth));
-    canvas.height = Math.max(1, Math.floor(window.innerHeight));
-    canvas.style.width = '100vw'; canvas.style.height = '100dvh';
-    const mini = document.getElementById('minimap-canvas');
-    if (mini) { mini.width = 156; mini.height = 92; }
-}
-window.addEventListener('resize', () => { if (world && world.active) resizeWorldCanvas(); });

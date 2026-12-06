@@ -129,8 +129,7 @@ function hitEnemy(e, amt, debuff) {
         if (debuff === 'decay') e.debuffs.decay = 5.0;
         if (debuff === 'knock') {
             const ang = Math.atan2(e.y - world.player.y, e.x - world.player.x);
-            e.x += Math.cos(ang) * 45;
-            e.y += Math.sin(ang) * 45;
+            moveWithWalls(e, Math.cos(ang) * 45, Math.sin(ang) * 45, e.rad * 0.6);
         }
     }
     if (e.hp <= 0) killEnemy(e);

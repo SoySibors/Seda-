@@ -95,12 +95,20 @@ function selectEnemyAt(wx, wy) {
 function handleCanvasTap(cx, cy) {
     if (!world || !world.active) return;
     const c = document.getElementById('combat-canvas'), r = c.getBoundingClientRect();
-    const zoom = world.cameraZoom || 0.76;
-    const wx = ((cx - r.left) * c.width / r.width) / zoom + world.camX;
-    const wy = ((cy - r.top) * c.height / r.height) / zoom + world.camY;
-    // Los NPC son interactivos al tocarlos; el servicio exige proximidad física.
-    if (typeof handleCityNpcTap === 'function' && handleCityNpcTap(wx, wy)) return;
+    const wx = (cx - r.left) * c.width / r.width + world.camX, wy = (cy - r.top) * c.height / r.height + world.camY;
+    const npc = findNpcAt(wx, wy);
+    if (npc) { openNpc(npc); return; }
     selectEnemyAt(wx, wy);
+}
+function findNpcAt(wx, wy) {
+    for (const c of Object.values(CITIES)) for (const n of c.npcs) if (Math.hypot(n.x - wx, n.y - 6 - wy) < 44) return n;
+    return null;
+}
+function openNpc(npc) {
+    if (!world || world.dead) return;
+    const d = Math.hypot(npc.x - world.player.x, npc.y - world.player.y);
+    if (d > NPC_TOUCH_RANGE) { showToast(`Acércate a ${npc.name}.`, 'info'); return; }
+    openPanel(npc.panel, { npcId: npc.id, cityId: npc.cityId });
 }
 
 function getNearestEnemy(x, y, maxRange = Infinity) {

@@ -31,8 +31,7 @@ function runSkillEffect(sk, info, rank, scale, p) {
         const reach = fx.range || 380;
         center = near ? { x: near.x, y: near.y } : { x: p.x + cos * reach * 0.55, y: p.y + sin * reach * 0.55 };
         if (fx.leap) {
-            p.x = Math.max(20, Math.min(WORLD_W - 20, center.x - cos * 55));
-            p.y = Math.max(20, Math.min(WORLD_H - 20, center.y - sin * 55));
+            moveWithWalls(p, (center.x - cos * 55) - p.x, (center.y - sin * 55) - p.y, 14);
         }
     }
 
@@ -74,7 +73,7 @@ function runSkillEffect(sk, info, rank, scale, p) {
                     const t = dx * cos + dy * sin, perp = Math.abs(-dx * sin + dy * cos);
                     if (t >= -e.rad && t <= travel + e.rad + 30 && perp <= fx.w / 2 + e.rad) skillHit(e, dmg, fx);
                 });
-                p.x = ex; p.y = ey;
+                moveWithWalls(p, ex - p.x, ey - p.y, 14);
                 break;
             }
             case 'proj': {

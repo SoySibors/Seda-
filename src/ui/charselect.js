@@ -46,12 +46,7 @@ function renderPortraitSVG(raceId, size = 56) {
 }
 
 function showCharSelectScreen() {
-    // La selección de personaje es la única pantalla previa al mundo; nunca mostramos el hub estático.
-    document.getElementById('main-app').classList.add('hidden');
     document.getElementById('combat-screen').classList.add('hidden');
-    if (typeof closeAppModal === 'function') closeAppModal();
-    if (world) { world.active = false; }
-    if (worldLoopId) { cancelAnimationFrame(worldLoopId); worldLoopId = null; }
     document.getElementById('screen-charselect').classList.remove('hidden');
 
     document.getElementById('cs-account-name').textContent = gameState.accountId;
@@ -98,8 +93,8 @@ function showCharSelectScreen() {
                 </div>
             </div>
             <div class="flex items-center gap-2 pt-1 border-t border-stone-800/80">
-                <button type="button" onclick="enterCityWithHero('${h.id}')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-stone-950 font-extrabold text-xs active:scale-95">
-                    ⚔️ Entrar al Mundo
+                <button type="button" onclick="enterWorldWithHero('${h.id}')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-stone-950 font-extrabold text-xs active:scale-95">
+                    🏯 Entrar a Ciudad
                 </button>
                 <button type="button" onclick="confirmSacrificeHero('${h.id}')" ${workingJob ? 'disabled' : ''} class="px-3 py-2.5 rounded-xl text-xs font-bold ${workingJob ? 'bg-stone-900 text-stone-600' : 'bg-red-950/90 border border-red-500/40 text-red-200 active:scale-95'}">
                     ${workingJob ? 'En Oficio' : '🔥 Sacrificar'}
@@ -109,18 +104,15 @@ function showCharSelectScreen() {
     }).join('');
 }
 
-function enterCityWithHero(heroId) {
+function enterWorldWithHero(heroId) {
     gameState.selectedHeroId = heroId;
-    gameState.currentCityId = CITIES[gameState.currentCityId] ? gameState.currentCityId : 'north';
     saveGame();
     document.getElementById('screen-charselect').classList.add('hidden');
-    document.getElementById('main-app').classList.add('hidden');
-    // Entrar directamente al mundo: el personaje aparece dentro de su última ciudad.
-    launchOpenWorld(gameState.currentCityId, 'inside');
+    launchWorld();
 }
 
 function returnToCharSelect() {
-    saveGame();
+    if (world && world.active) leaveWorld(); else saveGame();
     showCharSelectScreen();
 }
 

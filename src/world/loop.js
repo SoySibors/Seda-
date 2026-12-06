@@ -112,7 +112,8 @@ function syncWakeLock() {
     const want = !!(world && world.active && gameState.miniBotConfig.enabled);
     if (want !== !!wakeLock) setWakeLock(want);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && world && world.active) syncWakeLock(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) persistHeroPos(); else if (world && world.active) syncWakeLock(); });
+window.addEventListener('pagehide', () => persistHeroPos());
 
 function runWorldLoop(now) {
     if (!world || !world.active) return;
@@ -189,11 +190,26 @@ function autoBuffs(w, p) {
     }
 }
 
+function persistHeroPos() {
+    if (!world || !world.active) return;
+    const h = world.hero;
+    if (world.dead) { h.pos = null; }
+    else {
+        h.pos = { x: Math.round(world.player.x), y: Math.round(world.player.y) };
+        const cc = getCityAt(world.player.x, world.player.y);
+        if (cc) h.lastCity = cc.id;
+    }
+    saveGame();
+}
+
 function stepWorld(dt) {
     const w = world;
     if (w.target && (w.target.hp <= 0 || !w.enemies.includes(w.target))) w.target = null;
+    w._posT = (w._posT || 0) + dt;
+    if (w._posT > 4 && !w.fast) { w._posT = 0; persistHeroPos(); }
     const p = w.player;
     const zInfo = getZoneInfoAt(p.x, p.y);
+    if (zInfo.insideCity) w.hero.lastCity = zInfo.city.id;
 
     // Safe Zone: recupera HP/MP y pierde agro
     if (zInfo.safe) {
@@ -203,18 +219,7 @@ function stepWorld(dt) {
         // Si entra a la ciudad destino de una ruta de Comerciante
         if (zInfo.insideCity && gameState.merchantQuest && gameState.merchantQuest.toCity === zInfo.city.id && !gameState.merchantQuest.arrived) {
             gameState.merchantQuest.arrived = true;
-            showToast(`🐪 ¡Llegaste a ${zInfo.city.name}! Cruza la puerta para cobrar la mercancía.`, 'success');
-        }
-        // Si cruza exactamente la puerta interior hacia la ciudad, entra automáticamente
-        if (zInfo.insideCity) {
-            for (const d of zInfo.city.doors) {
-                if (Math.hypot(p.x - d.x, p.y - d.y) <= 45 && gameState.currentCityId !== zInfo.city.id) {
-                    gameState.currentCityId = zInfo.city.id;
-                    saveGame();
-                    showToast(`🏯 Entraste a ${zInfo.city.name}. Explora sus calles y visita a sus NPC.`, 'success');
-                    break;
-                }
-            }
+            showToast(`🐪 ¡Llegaste a ${zInfo.city.name}! Habla con el Gremio de Mercaderes para cobrar.`, 'success');
         }
     }
 
@@ -285,7 +290,7 @@ function stepWorld(dt) {
             }
             const slowM = p.debuffs.slow > 0 ? 0.55 : 1.0;
             const bufSpd = 1.0;
-            moveWorldEntity(p, mx * w.stats.moveSpeed * slowM * bufSpd * dt, my * w.stats.moveSpeed * slowM * bufSpd * dt, 18);
+            moveWithWalls(p, mx * w.stats.moveSpeed * slowM * bufSpd * dt, my * w.stats.moveSpeed * slowM * bufSpd * dt, 14);
             p.angle = Math.atan2(my, mx);
             p.walkPhase += dt * 10;
         } else if (botCfg.enabled && !zInfo.safe) {
@@ -306,7 +311,7 @@ function stepWorld(dt) {
                     const nx = p.x + Math.cos(a) * w.stats.moveSpeed * 0.85 * dt;
                     const ny = p.y + Math.sin(a) * w.stats.moveSpeed * 0.85 * dt;
                     if (Math.hypot(nx - w.botCenter.x, ny - w.botCenter.y) <= maxBotDist) {
-                        moveWorldEntity(p, nx - p.x, ny - p.y, 18); p.angle = a; p.walkPhase += dt * 9;
+                        moveWithWalls(p, nx - p.x, ny - p.y, 14); p.angle = a; p.walkPhase += dt * 9;
                     }
                 }
                 // Skills en auto: castActiveBarSlot solo las lanza si el objetivo está dentro del alcance de cada una
@@ -318,8 +323,7 @@ function stepWorld(dt) {
                 const dCenter = Math.hypot(w.botCenter.x - p.x, w.botCenter.y - p.y);
                 if (dCenter > 25) {
                     const a = Math.atan2(w.botCenter.y - p.y, w.botCenter.x - p.x);
-                    p.x += Math.cos(a) * w.stats.moveSpeed * 0.6 * dt;
-                    p.y += Math.sin(a) * w.stats.moveSpeed * 0.6 * dt;
+                    moveWithWalls(p, Math.cos(a) * w.stats.moveSpeed * 0.6 * dt, Math.sin(a) * w.stats.moveSpeed * 0.6 * dt, 14);
                     p.walkPhase += dt * 7;
                 }
             }
@@ -340,7 +344,8 @@ function stepWorld(dt) {
         document.getElementById('channel-bar-fill').style.width = `${Math.min(100, ((2.5 - w.channelingReturn) / 2.5) * 100)}%`;
         if (w.channelingReturn <= 0) {
             consumeInvItem('return_scroll', 1);
-            returnToCityFromWorld(`🌀 Retornaste a ${CITIES[gameState.currentCityId].name}.`);
+            returnToCityFromWorld(`🌀 Retornaste a ${(CITIES[w.hero.lastCity] || CITIES.north).name}.`);
+            return;
         }
     }
 
@@ -419,7 +424,7 @@ function stepWorld(dt) {
                 const a = Math.atan2(p.y - e.y, p.x - e.x);
                 const nx = e.x + Math.cos(a) * e.spd * slowM * dt;
                 const ny = e.y + Math.sin(a) * e.spd * slowM * dt;
-                if (!getZoneInfoAt(nx, ny).safe) moveWorldEntity(e, nx - e.x, ny - e.y, e.rad || 16);
+                if (!getZoneInfoAt(nx, ny).safe) moveWithWalls(e, nx - e.x, ny - e.y, e.rad * 0.6);
                 // Los Legends lanzan ondas a distancia si intentas kitearlos desde lejos
                 if (e.isLegend && e.atkCd <= 0 && dPlayer <= 420) {
                     e.atkCd = 1.25;
@@ -460,8 +465,7 @@ function stepWorld(dt) {
             }
         } else if (dHome > 8) {
             const a = Math.atan2(e.homeY - e.y, e.homeX - e.x);
-            e.x += Math.cos(a) * e.spd * 0.65 * dt;
-            e.y += Math.sin(a) * e.spd * 0.65 * dt;
+            moveWithWalls(e, Math.cos(a) * e.spd * 0.65 * dt, Math.sin(a) * e.spd * 0.65 * dt, e.rad * 0.6);
         }
     }
 
