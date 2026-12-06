@@ -17,7 +17,8 @@ src/
   render/             # Dibujo en canvas (sprites, mundo, minimapa)
   main.js             # Arranque
 docs/DESIGN.md        # Cómo funcionan skills, balance y contratos
-tests/smoke.py        # Prueba automática en Chromium headless
+tests/smoke.py        # Skills, bufos y contratos en Chromium headless
+tests/gameplay.py     # Modales, comparación de ítems, objetivo, bot y segundo plano
 ```
 
 Todos los scripts comparten el ámbito global (scripts clásicos), así que los `onclick="..."` del HTML siguen funcionando. **El orden de `<script>` en `index.html` es el orden de ejecución**: los archivos de `data/` primero.
@@ -59,9 +60,18 @@ git push -u origin main
 ```bash
 pip install playwright && playwright install chromium
 npm start &
-python3 tests/smoke.py http://localhost:3000/index.html
+python3 tests/smoke.py http://localhost:3000/index.html      # skills, bufos, Tablón
+python3 tests/gameplay.py http://localhost:3000/index.html   # jugabilidad en combate
 ```
-Prueba: login, invocación, todas las skills de las 7 ramas, bufos sobre stats y el Tablón de Cacería.
+`gameplay.py` prueba: modales sin pausa, comparación de ítems, selección de objetivo, bot que solo lanza skills a su alcance, HUD de contratos y simulación en segundo plano.
+
+## Jugabilidad en el mapa de combate
+- **Los modales no pausan el juego**: son una hoja inferior translúcida; la cámara sube al jugador para que sigas viendo la acción y el joystick sigue funcionando.
+- **Todo se puede ver y hacer desde el mapa**: bolsa (usar/equipar/comparar), stats, maestrías (descripciones, números y asignar a la barra) y contratos. Solo comprar, reparar, oficios y reclamar contratos requieren ciudad.
+- **Comparar equipo**: ▲/▼ en la lista y detalle con el cambio real en tus stats (sello, +N, calidad, blues, socket y durabilidad incluidos).
+- **Objetivo**: toca un enemigo para seleccionarlo (anillo + panel con nombre, vida y debuffs). Skills y ataques básicos prefieren tu objetivo.
+- **Bot**: solo lanza una skill si el objetivo está dentro de su alcance, guarda las ultimates para jefes/grupos y usa un Retorno si se queda sin pociones.
+- **Segundo plano**: mientras el bot está activo se pide mantener la pantalla encendida (Wake Lock). Un Worker mantiene el ritmo con la pestaña oculta y, si el navegador suspende la app (pantalla apagada, otra app), al volver se **simulan hasta 2 h** de lo que habría pasado (`MAX_CATCHUP_SEC`). Un juego 100 % en segundo plano real requiere servidor (fase 2).
 
 ## Notas
 - Tailwind se carga por CDN (cómodo para prototipo). Para producción conviene compilarlo con Tailwind CLI.

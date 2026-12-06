@@ -184,6 +184,7 @@
     <!-- ==================== 4. PANTALLA DE MUNDO ABIERTO & COMBATE ==================== -->
     <div id="combat-screen" class="fixed inset-0 z-40 hidden bg-stone-950 overflow-hidden">
         <canvas id="combat-canvas" class="w-full h-full block"></canvas>
+        <div id="catchup-banner" class="hidden fixed top-1 inset-x-0 z-30 text-center pointer-events-none"><span class="inline-block px-3 py-1 rounded-full bg-sky-900/95 border border-sky-400/60 text-[10px] font-bold text-sky-100"></span></div>
 
         <!-- HUD ARRIBA IZQUIERDA: Retrato + HP/MP + Bufos + Debuffs -->
         <div class="fixed top-2 left-2 z-20 flex flex-col gap-1 pointer-events-none max-w-[56%]">
@@ -211,6 +212,12 @@
             <!-- Fila de Debuffs Activos (Debajo de los bufos) -->
             <div id="hud-debuffs-row" class="flex flex-wrap gap-1 min-h-[16px]"></div>
             <!-- Estado de Carga / Contrato -->
+            <!-- Objetivo seleccionado -->
+            <div id="hud-target" class="hidden bg-stone-950/90 border border-rose-500/40 rounded-xl px-2 py-1.5 backdrop-blur-xs shadow-lg"></div>
+            <!-- Contratos activos (toca para ver el detalle) -->
+            <div id="hud-contracts" onclick="openCombatContractsModal()" class="hidden pointer-events-auto bg-stone-950/85 border border-amber-500/30 rounded-lg px-2 py-1"></div>
+            <!-- Alertas: reparar, bolsa llena, sin pociones -->
+            <div id="hud-alerts" class="flex flex-wrap gap-1"></div>
             <div id="hud-quest-banner" class="hidden bg-amber-950/90 border border-amber-500/50 rounded-lg px-2 py-0.5 text-[9px] font-bold text-amber-200 truncate"></div>
         </div>
 
@@ -231,6 +238,7 @@
                 <button type="button" onclick="openCombatInventoryModal()" class="px-2 py-1.5 rounded-lg bg-stone-900/90 border border-stone-700 text-[10px] font-bold text-stone-200 shadow">🎒 Bolsa</button>
                 <button type="button" onclick="openCombatStatsModal()" class="px-2 py-1.5 rounded-lg bg-stone-900/90 border border-stone-700 text-[10px] font-bold text-stone-200 shadow">📊 Stats</button>
                 <button type="button" onclick="openCombatMasteryModal()" class="px-2 py-1.5 rounded-lg bg-stone-900/90 border border-stone-700 text-[10px] font-bold text-stone-200 shadow">📖 SP</button>
+                <button type="button" onclick="openCombatContractsModal()" class="px-2 py-1.5 rounded-lg bg-stone-900/90 border border-stone-700 text-[10px] font-bold text-amber-200 shadow">📜</button>
                 <button type="button" onclick="openPickFilterModal()" class="px-2 py-1.5 rounded-lg bg-stone-900/90 border border-stone-700 text-[10px] font-bold text-amber-300 shadow">🧲</button>
             </div>
             <div class="pointer-events-auto flex items-center gap-1">

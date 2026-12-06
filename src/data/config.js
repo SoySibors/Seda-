@@ -21,3 +21,7 @@ const worldMapImg = new Image();
 let worldMapImgReady = false;
 worldMapImg.onload = () => { worldMapImgReady = true; };
 worldMapImg.src = WORLD_MAP_URL;
+
+// Simulación en segundo plano: máximo de tiempo que se recupera al volver a la app (segundos)
+const MAX_CATCHUP_SEC = 2 * 60 * 60;   // 2 horas
+const CATCHUP_STEP = 0.05;

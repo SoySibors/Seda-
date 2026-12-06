@@ -74,6 +74,30 @@ function fireProj(x, y, ang, spd, dmg, color, debuff = null, pierce = 1, splash 
     });
 }
 
+// Objetivo seleccionado: se prefiere al elegido (si está al alcance); si no, el más cercano.
+function getPreferredTarget(x, y, maxRange = Infinity) {
+    if (!world) return null;
+    const t = world.target;
+    if (t && t.hp > 0 && Math.hypot(t.x - x, t.y - y) - t.rad <= maxRange) return t;
+    const n = getNearestEnemy(x, y, maxRange);
+    if (n && (!t || t.hp <= 0)) world.target = n;
+    return n;
+}
+function selectEnemyAt(wx, wy) {
+    if (!world) return;
+    let best = null, bd = 46;
+    for (const e of world.enemies) {
+        const d = Math.hypot(e.x - wx, e.y - wy) - e.rad;
+        if (d < bd) { bd = d; best = e; }
+    }
+    world.target = best;   // tocar el vacío deselecciona
+}
+function handleCanvasTap(cx, cy) {
+    if (!world || !world.active) return;
+    const c = document.getElementById('combat-canvas'), r = c.getBoundingClientRect();
+    selectEnemyAt((cx - r.left) * c.width / r.width + world.camX, (cy - r.top) * c.height / r.height + world.camY);
+}
+
 function getNearestEnemy(x, y, maxRange = Infinity) {
     let best = null, minD = maxRange;
     for (const e of world.enemies) {

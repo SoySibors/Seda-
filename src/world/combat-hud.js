@@ -64,6 +64,61 @@ function usePhoenixRevive() {
     document.getElementById('death-overlay').classList.remove('flex');
 }
 
+const DEBUFF_ICONS = { freeze: '❄️', slow: '🐌', burn: '🔥', stun: '💫', shock: '⚡', bleed: '🩸', decay: '☠️', knock: '💥' };
+
+function updateTargetHUD() {
+    const el = document.getElementById('hud-target');
+    const t = world.target;
+    if (!t || t.hp <= 0) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const name = t.isLegend ? `🐉 ${t.name}` : (t.mobName || 'Monstruo');
+    const tag = t.isLegend ? 'LEGEND' : t.variant === 'giant' ? 'GIANT' : t.variant === 'champion' ? 'CHAMPION' : '';
+    const tagCol = t.isLegend ? 'text-rose-300' : t.variant === 'giant' ? 'text-orange-300' : 'text-amber-300';
+    const pct = Math.max(0, t.hp / t.maxHp * 100);
+    const diff = t.level - world.hero.level;
+    const lvCol = diff >= 3 ? 'text-red-400' : diff >= 1 ? 'text-orange-300' : diff <= -5 ? 'text-stone-500' : 'text-emerald-300';
+    const debs = Object.entries(t.debuffs).filter(([k, v]) => v > 0)
+        .map(([k, v]) => `<span class="px-1 rounded bg-red-950/90 border border-red-400/50 text-[8px] font-bold text-red-200">${DEBUFF_ICONS[k] || k} ${v.toFixed(1)}s</span>`).join('');
+    const traits = [t.archetype === 'ranged' ? '🏹 Distancia' : '', t.spd > 110 && !t.isLegend ? '💨 Rápido' : ''].filter(Boolean)
+        .map(x => `<span class="px-1 rounded bg-stone-800/90 border border-stone-600 text-[8px] font-bold text-stone-300">${x}</span>`).join('');
+    el.innerHTML = `
+        <div class="flex items-center justify-between gap-1 text-[10px] font-bold">
+            <span class="text-stone-100 truncate">${name}</span>
+            <span class="${lvCol} shrink-0">Nv.${t.level}</span>
+        </div>
+        ${tag ? `<div class="text-[8px] font-extrabold ${tagCol}">${tag}</div>` : ''}
+        <div class="h-2 bg-stone-900 rounded-full overflow-hidden mt-0.5"><div class="h-full ${t.isLegend ? 'bg-rose-500' : 'bg-red-500'}" style="width:${pct}%"></div></div>
+        <div class="flex justify-between text-[8px] font-bold text-red-200"><span>${Math.ceil(t.hp)}/${t.maxHp}</span><span>${pct.toFixed(0)}%</span></div>
+        <div class="flex flex-wrap gap-1 mt-0.5">${traits}${debs}</div>`;
+}
+
+function updateContractHUD() {
+    const el = document.getElementById('hud-contracts');
+    const cs = gameState.contracts || {};
+    const ids = Object.keys(cs);
+    if (!ids.length) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    el.innerHTML = ids.map(id => {
+        const c = HUNTING_CONTRACTS.find(x => x.id === id);
+        if (!c) return '';
+        const k = Math.min(cs[id].kills, c.target), done = k >= c.target;
+        return `<div class="text-[9px] font-bold ${done ? 'text-emerald-300' : 'text-amber-200'} flex justify-between gap-1"><span class="truncate">📜 ${c.title}</span><span class="shrink-0">${done ? '✔' : k + '/' + c.target}</span></div>
+            <div class="h-1 bg-stone-900 rounded overflow-hidden mb-0.5"><div class="h-full ${done ? 'bg-emerald-400' : 'bg-amber-500'}" style="width:${k / c.target * 100}%"></div></div>`;
+    }).join('');
+}
+
+function updateAlertsHUD() {
+    const h = world.hero, chips = [];
+    let minDur = 100;
+    Object.values(h.equipment).forEach(it => {
+        if (it && ITEM_TEMPLATES[it.templateId].hasDurability) minDur = Math.min(minDur, it.maxDur ? it.dur / it.maxDur * 100 : it.dur);
+    });
+    if (minDur <= 25) chips.push(`<span class="px-1.5 py-0.5 rounded bg-orange-950/95 border border-orange-400/60 text-[8px] font-bold text-orange-200">🔧 Repara en ciudad (${Math.ceil(minDur)}%)</span>`);
+    if (gameState.inventory.length >= MAX_INVENTORY_SLOTS) chips.push(`<span class="px-1.5 py-0.5 rounded bg-stone-800/95 border border-stone-500 text-[8px] font-bold text-stone-200">🎒 Bolsa llena</span>`);
+    if (getInvCount('pot_hp_s') + getInvCount('pot_hp_m') + getInvCount('pot_hp_l') === 0) chips.push(`<span class="px-1.5 py-0.5 rounded bg-red-950/95 border border-red-400/60 text-[8px] font-bold text-red-200">❤️ Sin pociones</span>`);
+    document.getElementById('hud-alerts').innerHTML = chips.join('');
+}
+
 function updateCombatHUD(zInfo) {
     const w = world;
     const p = w.player;
@@ -121,6 +176,9 @@ function updateCombatHUD(zInfo) {
     document.getElementById('q-pfd').textContent = getInvCount('pet_food');
     document.getElementById('q-ret').textContent = getInvCount('return_scroll');
 
+    const nowT = performance.now();
+    if (!w._hudT || nowT - w._hudT > 120) { w._hudT = nowT; updateTargetHUD(); updateContractHUD(); updateAlertsHUD(); }
+
     const botBtn = document.getElementById('c-btn-bot');
     botBtn.textContent = gameState.miniBotConfig.enabled ? `🤖 Bot (${gameState.miniBotConfig.radiusTiles}c)` : '🤖 Bot: OFF';
     botBtn.className = gameState.miniBotConfig.enabled
@@ -134,6 +192,8 @@ function returnToCityFromWorld(msg) {
     document.getElementById('death-overlay').classList.add('hidden');
     document.getElementById('death-overlay').classList.remove('flex');
     closeAppModal();
+    document.getElementById('catchup-banner').classList.add('hidden');
+    setWakeLock(false); stopBackgroundTicker();
     world.active = false;
     if (worldLoopId) cancelAnimationFrame(worldLoopId);
     world = null;

@@ -20,11 +20,13 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keysDown[e.key.toLowerCase()] = false; });
 
+const tapInfo = {};
 function bindWorldTouch(canvas) {
     canvas.addEventListener('touchstart', e => {
         e.preventDefault();
         for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
+            tapInfo[t.identifier] = { t0: performance.now(), x: t.clientX, y: t.clientY, moved: false };
             if (!joystick.active && t.clientX < window.innerWidth * 0.65) {
                 joystick.active = true;
                 joystick.touchId = t.identifier;
@@ -39,6 +41,8 @@ function bindWorldTouch(canvas) {
         e.preventDefault();
         for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
+            const ti = tapInfo[t.identifier];
+            if (ti && Math.hypot(t.clientX - ti.x, t.clientY - ti.y) > 14) ti.moved = true;
             if (joystick.active && t.identifier === joystick.touchId) {
                 const rdx = t.clientX - joystick.originX;
                 const rdy = t.clientY - joystick.originY;
@@ -55,13 +59,18 @@ function bindWorldTouch(canvas) {
 
     const endFn = e => {
         for (let i = 0; i < e.changedTouches.length; i++) {
-            if (joystick.active && e.changedTouches[i].identifier === joystick.touchId) {
+            const t = e.changedTouches[i];
+            const ti = tapInfo[t.identifier];
+            if (ti && !ti.moved && performance.now() - ti.t0 < 300) handleCanvasTap(t.clientX, t.clientY);   // toque corto = seleccionar
+            delete tapInfo[t.identifier];
+            if (joystick.active && t.identifier === joystick.touchId) {
                 joystick.active = false; joystick.touchId = null; joystick.dx = 0; joystick.dy = 0;
             }
         }
     };
     canvas.addEventListener('touchend', endFn);
     canvas.addEventListener('touchcancel', endFn);
+    canvas.addEventListener('click', e => handleCanvasTap(e.clientX, e.clientY));   // escritorio
 }
 
 // Verifica si (x,y) está dentro de una Ciudad o de su Safe Zone de 1 cuadro (100px)

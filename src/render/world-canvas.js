@@ -8,8 +8,12 @@ function drawWorldCanvas() {
     const p = w.player;
     const zInfo = getZoneInfoAt(p.x, p.y);
 
+    // Si hay un modal abierto, el jugador sube en pantalla para seguir viendo la acción
+    const sheetOpen = !document.getElementById('app-modal').classList.contains('hidden');
+    w.viewShift = (w.viewShift || 0) + ((sheetOpen ? canvas.height * 0.2 : 0) - (w.viewShift || 0)) * 0.15;
     const camX = p.x - canvas.width / 2;
-    const camY = p.y - canvas.height / 2;
+    const camY = p.y - canvas.height / 2 + w.viewShift;
+    w.camX = camX; w.camY = camY;
 
     ctx.fillStyle = zInfo.color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -127,6 +131,13 @@ function drawWorldCanvas() {
         const tag = e.isLegend ? `🐉 ${e.name} [Nv.${e.level}]` : `${e.variant === 'giant' ? '[G] ' : e.variant === 'champion' ? '[C] ' : ''}${e.mobName ? e.mobName + ' ' : ''}Nv.${e.level}`;
         ctx.fillText(tag, e.x, e.y - e.rad - 20);
     });
+
+    // Anillo del objetivo seleccionado
+    if (w.target && w.target.hp > 0) {
+        const t = w.target, pulse = 1 + Math.sin(performance.now() / 160) * 0.08;
+        ctx.save(); ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.arc(t.x, t.y, (t.rad + 9) * pulse, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
 
     // Jugador con Sprite Detallado (Raza + Túnica + Arma Visible)
     const race = HERO_RACES.find(r => r.id === w.hero.raceId) || HERO_RACES[0];

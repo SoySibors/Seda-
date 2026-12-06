@@ -1,15 +1,11 @@
 /* src/world/loop.js — Bucle del mundo: mascotas, auto-bufos, bot y paso de simulación */
 
 function addWorldText(x, y, txt, col = '#fff') {
+    if (world.fast) return;
     world.texts.push({ x, y, txt, col, life: 0.72 });
 }
 
-function runWorldLoop(now) {
-    if (!world || !world.active) return;
-    const dt = Math.min(0.05, (now - world.lastTime) / 1000);
-    world.lastTime = now;
-
-    // Actualizar timers de Legends
+function updateLegendTimers(dt) {
     LEGEND_TEMPLATES.forEach(lg => {
         const st = legendRuntime[lg.id];
         if (!st.alive && st.respawnTimer > 0) {
@@ -31,11 +27,102 @@ function runWorldLoop(now) {
         }
     });
 
-    const modalOpen = !document.getElementById('app-modal').classList.contains('hidden');
-    if (!world.dead && !modalOpen) stepWorld(dt);
+}
+
+// Un paso de simulación (mundo + timers de Legends)
+function simStep(dt) {
+    if (!world) return;
+    updateLegendTimers(dt);
+    if (world && !world.dead) stepWorld(dt);
+}
+
+// Avanza el mundo `elapsed` segundos reales. Si pasó mucho tiempo (app en segundo plano, pantalla apagada,
+// pestaña oculta) el tiempo extra se SIMULA en pasos pequeños, con un presupuesto de CPU por llamada.
+function tickWorld(elapsed, budgetMs = 10) {
+    if (!world || !world.active) return;
+    if (elapsed > 0.25) {
+        const add = Math.min(elapsed, MAX_CATCHUP_SEC);
+        if (!world.cu) world.cu = { sec: 0, kills: 0, exp: 0, gold0: gameState.resources.gold, lvl0: world.hero.level };
+        world.cu.sec += add;
+        world.catchup = Math.min(MAX_CATCHUP_SEC, (world.catchup || 0) + add);
+        elapsed = 0.016;
+    }
+    if (world.catchup > 0) {
+        const t0 = performance.now();
+        world.fast = true;
+        while (world && world.active && world.catchup > 0 && performance.now() - t0 < budgetMs) {
+            simStep(CATCHUP_STEP);
+            if (!world) return;
+            world.catchup -= CATCHUP_STEP;
+            if (world.dead) world.catchup = 0;
+        }
+        if (world) world.fast = false;
+        const bn = document.getElementById('catchup-banner');
+        if (world && world.catchup > 0) {
+            bn.classList.remove('hidden');
+            bn.firstElementChild.textContent = `⏩ Recuperando tiempo en segundo plano… ${Math.ceil(world.catchup / 60)} min`;
+        } else if (world) {
+            bn.classList.add('hidden');
+            finishCatchup();
+        }
+    }
+    if (world && world.active) simStep(Math.min(0.05, elapsed));
+    if (world && world.active) {   // pantalla encendida mientras el bot trabaja
+        world._wl = (world._wl || 0) + elapsed;
+        if (world._wl > 2) { world._wl = 0; syncWakeLock(); }
+    }
+}
+
+function finishCatchup() {
+    const cu = world.cu;
+    world.cu = null; world.catchup = 0;
+    if (!cu) return;
+    const mins = Math.max(1, Math.round(cu.sec / 60));
+    const lv = world.hero.level - cu.lvl0;
+    showToast(`⏩ ${mins} min simulados: ${cu.kills} muertes, +${cu.exp} EXP, +${gameState.resources.gold - cu.gold0} 🪙${lv > 0 ? `, ¡+${lv} nivel(es)!` : ''}`, 'success');
+    saveGame();
+}
+
+// --- Segundo plano: un Worker marca el ritmo aunque la pestaña esté oculta; al volver se recupera el resto ---
+let bgWorker = null, wakeLock = null;
+function startBackgroundTicker() {
+    if (bgWorker) return;
+    try {
+        const blob = new Blob(['setInterval(function(){postMessage(1)},1000)'], { type: 'text/javascript' });
+        bgWorker = new Worker(URL.createObjectURL(blob));
+        bgWorker.onmessage = () => {
+            if (!world || !world.active || !document.hidden) return;   // visible: lo maneja requestAnimationFrame
+            const now = performance.now();
+            const el = (now - world.lastTime) / 1000;
+            world.lastTime = now;
+            tickWorld(el, 40);
+        };
+    } catch (err) { /* sin Worker: solo se recupera al volver */ }
+}
+function stopBackgroundTicker() { if (bgWorker) { bgWorker.terminate(); bgWorker = null; } }
+async function setWakeLock(on) {
+    try {
+        if (on && !wakeLock && 'wakeLock' in navigator) {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => { wakeLock = null; });
+        } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (err) { wakeLock = null; }
+}
+function syncWakeLock() {
+    const want = !!(world && world.active && gameState.miniBotConfig.enabled);
+    if (want !== !!wakeLock) setWakeLock(want);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && world && world.active) syncWakeLock(); });
+
+function runWorldLoop(now) {
+    if (!world || !world.active) return;
+    const elapsed = (now - world.lastTime) / 1000;
+    world.lastTime = now;
+    tickWorld(elapsed);
+    if (!world || !world.active) return;
     drawWorldCanvas();
     drawMinimapCanvas();
-    if (world && world.active) worldLoopId = requestAnimationFrame(runWorldLoop);
+    worldLoopId = requestAnimationFrame(runWorldLoop);
 }
 
 function petMoveToward(pt, tx, ty, spd, dt) {
@@ -71,7 +158,7 @@ function updatePets(w, p, dt, zInfo) {
         if (!w.petA) w.petA = { x: p.x + 28, y: p.y + 14, cd: 0 };
         const pa = w.petA;
         pa.cd = Math.max(0, pa.cd - dt);
-        const tgt = zInfo.safe ? null : getNearestEnemy(p.x, p.y, 380);
+        const tgt = zInfo.safe ? null : getPreferredTarget(p.x, p.y, 380);
         if (tgt) {
             const reach = tgt.rad + 24;
             const d = Math.hypot(tgt.x - pa.x, tgt.y - pa.y);
@@ -104,6 +191,7 @@ function autoBuffs(w, p) {
 
 function stepWorld(dt) {
     const w = world;
+    if (w.target && (w.target.hp <= 0 || !w.enemies.includes(w.target))) w.target = null;
     const p = w.player;
     const zInfo = getZoneInfoAt(p.x, p.y);
 
@@ -202,16 +290,17 @@ function stepWorld(dt) {
             p.walkPhase += dt * 10;
         } else if (botCfg.enabled && !zInfo.safe) {
             // Mini Bot: busca objetivos únicamente dentro de maxBotDist desde botCenter
-            let target = null, bestD = maxBotDist;
+            let target = null, bestScore = Infinity, bestD = Infinity;
             for (const e of w.enemies) {
                 const dFromCenter = Math.hypot(e.x - w.botCenter.x, e.y - w.botCenter.y);
                 const dFromPlayer = Math.hypot(e.x - p.x, e.y - p.y);
-                if (dFromCenter <= maxBotDist && dFromPlayer < bestD) {
-                    bestD = dFromPlayer;
-                    target = e;
-                }
+                if (dFromCenter > maxBotDist || dFromPlayer > maxBotDist) continue;
+                // Prioriza a quien ya te ataca y al objetivo que seleccionaste
+                const score = dFromPlayer - (e.aggroed ? 70 : 0) - (e === w.target ? 90 : 0);
+                if (score < bestScore) { bestScore = score; bestD = dFromPlayer; target = e; }
             }
             if (target) {
+                w.target = target;
                 if (bestD > w.stats.wpnTpl.range * 0.85) {
                     const a = Math.atan2(target.y - p.y, target.x - p.x);
                     const nx = p.x + Math.cos(a) * w.stats.moveSpeed * 0.85 * dt;
@@ -220,7 +309,7 @@ function stepWorld(dt) {
                         p.x = nx; p.y = ny; p.angle = a; p.walkPhase += dt * 9;
                     }
                 }
-                // Tirar skills de ataque en auto
+                // Skills en auto: castActiveBarSlot solo las lanza si el objetivo está dentro del alcance de cada una
                 for (let i = 0; i < 6; i++) {
                     if (w.hero.atkSlots[i] && w.atkCd[i] <= 0) castActiveBarSlot(i, true);
                 }
@@ -238,6 +327,12 @@ function stepWorld(dt) {
     }
 
     if (botCfg.enabled && !zInfo.safe && !w.dead) autoBuffs(w, p);
+    // Seguridad del bot: sin pociones de HP y vida baja -> usa un Retorno antes de morir
+    if (botCfg.enabled && !zInfo.safe && !w.dead && p.hp < p.maxHp * 0.3 && w.channelingReturn <= 0 &&
+        (getInvCount('pot_hp_s') + getInvCount('pot_hp_m') + getInvCount('pot_hp_l')) === 0 && getInvCount('return_scroll') > 0) {
+        startReturnScrollChannel();
+        addWorldText(p.x, p.y - 44, '🌀 Bot: sin pociones, regresando', '#fbbf24');
+    }
 
     // Canalización de Retorno
     if (w.channelingReturn > 0) {
@@ -253,7 +348,7 @@ function stepWorld(dt) {
     // Ataque básico automático si hay enemigo en rango y no estás en Safe Zone
     p.basicCd = Math.max(0, p.basicCd - dt);
     p.swingAnim = Math.max(0, p.swingAnim - dt);
-    if (!zInfo.safe && p.basicCd <= 0 && getNearestEnemy(p.x, p.y, w.stats.wpnTpl.range + 15)) {
+    if (!zInfo.safe && p.basicCd <= 0 && getPreferredTarget(p.x, p.y, w.stats.wpnTpl.range + 15)) {
         triggerManualBasicAttack();
     }
 
@@ -264,9 +359,9 @@ function stepWorld(dt) {
         }
     }
     w.spawnCd -= dt;
-    if (w.spawnCd <= 0 && w.enemies.length < 14 && !zInfo.safe) {
+    if (w.spawnCd <= 0 && w.enemies.length < 22 && !zInfo.safe) {
         spawnEnemyCamp();
-        w.spawnCd = 4.5;
+        w.spawnCd = 3.0;
     }
 
     // Proyectiles
@@ -407,6 +502,8 @@ function stepWorld(dt) {
     for (let i = w.slashes.length - 1; i >= 0; i--) { w.slashes[i].life -= dt; if (w.slashes[i].life <= 0) w.slashes.splice(i, 1); }
     for (let i = w.texts.length - 1; i >= 0; i--) { w.texts[i].y -= 28 * dt; w.texts[i].life -= dt; if (w.texts[i].life <= 0) w.texts.splice(i, 1); }
 
-    updateCombatHUD(zInfo);
-    renderBottomSkillSlots();
+    if (!w.fast) {
+        updateCombatHUD(zInfo);
+        renderBottomSkillSlots();
+    }
 }

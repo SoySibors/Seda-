@@ -92,6 +92,7 @@ function spawnEnemyCamp() {
 function hitEnemy(e, amt, debuff) {
     if (!world || e.hp <= 0) return;
     e.aggroed = true;
+    if (!world.target || world.target.hp <= 0) world.target = e;
     let mult = 1;
     if (e.debuffs.shock > 0) mult += 0.20;
     if (e.debuffs.decay > 0) mult += 0.25;
@@ -190,7 +191,10 @@ function killEnemy(e) {
     // Contratos del Tablón: cuentan los mobs de su zona que no estén muy por debajo de tu nivel
     Object.keys(gameState.contracts || {}).forEach(cid => {
         const c = HUNTING_CONTRACTS.find(x => x.id === cid), st = gameState.contracts[cid];
-        if (c && st.kills < c.target && c.zoneId === e.zoneId && e.level >= hero.level - 10) st.kills += 1;
+        if (c && st.kills < c.target && c.zoneId === e.zoneId && e.level >= hero.level - 10) {
+            st.kills += 1;
+            if (st.kills >= c.target) showToast(`📜 Contrato completado: ${c.title}. Reclámalo en el Tablón (ciudad).`, 'success');
+        }
     });
 
     if (penalty <= 0) return;
@@ -202,6 +206,7 @@ function killEnemy(e) {
 
     hero.exp += expGain;
     hero.sp += spGain;
+    if (world.cu) { world.cu.kills++; world.cu.exp += expGain; }
 
     // Drops (con filtro de pickeo global)
     world.drops.push({ x: e.x, y: e.y, type: 'gold', amount: goldGain, icon: '🪙', life: 30 });

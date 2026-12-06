@@ -19,7 +19,7 @@ function runSkillEffect(sk, info, rank, scale, p) {
     if (world.hero.affinityBonus.affId === info.branch.id) base *= (1 + world.hero.affinityBonus.pct / 100);
     const dmg = Math.max(1, Math.floor(base * (fx.pow || 1.5) * scale));
     const col = SKILL_COLORS[info.branch.id] || '#ffffff';
-    const near = getNearestEnemy(p.x, p.y, Math.max(400, fx.range || 0));
+    const near = getPreferredTarget(p.x, p.y, Math.max(400, fx.range || 0));
     const ang = near ? Math.atan2(near.y - p.y, near.x - p.x) : p.angle;
     p.angle = ang;
     const cos = Math.cos(ang), sin = Math.sin(ang);
@@ -115,6 +115,36 @@ function runSkillEffect(sk, info, rank, scale, p) {
     for (let i = 1; i < hits; i++) scheduleWorld(i * gap, () => pass(i));
 }
 
+// Alcance real de cada skill (el bot solo la lanza si el objetivo está dentro)
+function getSkillReach(sk) {
+    const fx = sk.fx || {};
+    switch (fx.shape) {
+        case 'cone': return fx.r;
+        case 'circle': return fx.r * 0.92;
+        case 'line': return fx.len * 0.92;
+        case 'dash': return fx.dist + 30;
+        case 'proj': return fx.range || 380;
+        case 'chain': return fx.range || 240;
+        case 'ground': return fx.range || 380;
+        default: return 380;
+    }
+}
+function botShouldCast(sk, p) {
+    const fx = sk.fx || {};
+    const reach = getSkillReach(sk);
+    const tgt = getPreferredTarget(p.x, p.y, Math.max(400, fx.range || 0));
+    if (!tgt) return false;
+    if (Math.hypot(tgt.x - p.x, tgt.y - p.y) - tgt.rad > reach) return false;   // fuera de alcance: no gastes MP
+    if (p.mp < p.maxMp * 0.10) return false;                                    // reserva para bufos
+    const strong = (fx.pow || 0) * (fx.hits || 1) >= 4;                         // ultimates: mobs duros o grupos
+    if (strong && tgt.variant === 'normal' && !tgt.isLegend) {
+        let n = 0;
+        for (const e of world.enemies) if (Math.hypot(e.x - p.x, e.y - p.y) <= reach + e.rad) n++;
+        if (n < 3) return false;
+    }
+    return true;
+}
+
 function castActiveBarSlot(idx, isAuto = false) {
     if (!world || world.dead) return;
     const p = world.player;
@@ -138,6 +168,7 @@ function castActiveBarSlot(idx, isAuto = false) {
     const rank = world.hero.skills[skId] || 0;
     const mpCost = Math.ceil(sk.mp * world.stats.mpCostMult);
     if (rank <= 0 || p.mp < mpCost) return;
+    if (isAuto === true && sk.type === 'active' && !botShouldCast(sk, p)) return;
 
     p.mp -= mpCost;
     cds[idx] = sk.cd * (1 - world.stats.cdrPct / 100);
@@ -169,7 +200,7 @@ function triggerManualBasicAttack() {
     const p = world.player;
     if (p.basicCd > 0 || p.debuffs.stun > 0 || p.debuffs.knockdown > 0) return;
     const wpn = world.stats.wpnTpl;
-    const near = getNearestEnemy(p.x, p.y, wpn.range + 20);
+    const near = getPreferredTarget(p.x, p.y, wpn.range + 20);
     if (near) p.angle = Math.atan2(near.y - p.y, near.x - p.x);
 
     p.basicCd = wpn.cd * (world.stats.atkCdMult || 1);

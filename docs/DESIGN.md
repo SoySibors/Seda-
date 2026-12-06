@@ -17,3 +17,9 @@ Todo sale de funciones por nivel: `mobExpBase`, `mobGoldBase`, `mobSpBase`, `kil
 
 ## Contratos (Tablón de Cacería)
 Opcionales, repetibles, hasta 3 activos, por zona. Recompensan oro, EXP y materiales con la economía del juego. Nada depende de ellos.
+
+## Simulación en segundo plano (src/world/loop.js)
+`tickWorld(elapsed)` avanza el mundo. Si pasó más de 0.25 s entre ticks (pestaña oculta, app suspendida) el tiempo extra va a `world.catchup` y se simula en pasos de `CATCHUP_STEP` con un presupuesto de CPU por frame (sin dibujar ni tocar el DOM: `world.fast`). Al terminar, `finishCatchup()` resume muertes, EXP, oro y niveles.
+
+## Bot (src/world/loop.js + src/world/skills.js)
+Elige objetivo priorizando enemigos que ya te atacan y el que seleccionaste. `botShouldCast()` valida alcance real (`getSkillReach`), reserva 10% de MP para bufos y guarda las skills con `pow × hits ≥ 4` para Champion/Giant/Legend o ≥3 enemigos.

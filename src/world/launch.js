@@ -53,7 +53,8 @@ function launchOpenWorld(cityId, doorId) {
         drops: [],
         texts: [],
         spawnCd: 0,
-        lastTime: performance.now()
+        lastTime: performance.now(),
+        target: null, catchup: 0, viewShift: 0, fast: false, cu: null, camX: 0, camY: 0
     };
 
     // Instanciar Legends vivos en el mapa (Unicos reales: alto alcance, daño devastador y area)
@@ -73,9 +74,10 @@ function launchOpenWorld(cityId, doorId) {
         }
     });
 
-    for (let i = 0; i < 6; i++) spawnEnemyCamp();
+    for (let i = 0; i < 10; i++) spawnEnemyCamp();
     renderBottomSkillSlots();
     if (worldLoopId) cancelAnimationFrame(worldLoopId);
+    startBackgroundTicker();
     worldLoopId = requestAnimationFrame(runWorldLoop);
 }
 
