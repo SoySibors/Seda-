@@ -24,3 +24,25 @@
         .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
         #combat-screen, #combat-canvas { touch-action: none; }
     
+
+
+/* Senda Imperial 7.0: experiencia móvil horizontal */
+html, body { width:100%; min-height:100%; overscroll-behavior:none; }
+#combat-screen { width:100vw; height:100dvh; }
+#combat-canvas { width:100vw; height:100dvh; display:block; }
+.orientation-hint { display:none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .orientation-hint { position:absolute; inset:0; z-index:45; display:flex; align-items:center; justify-content:center; pointer-events:none; background:rgba(8,7,6,.88); }
+  .orientation-card { display:flex; flex-direction:column; align-items:center; gap:.5rem; padding:1.25rem 1.5rem; border:1px solid rgba(217,119,6,.55); border-radius:1rem; background:#1c1917; color:#f5d08a; text-align:center; box-shadow:0 12px 40px #0009; }
+  .orientation-card span { font-size:2.5rem; transform:rotate(90deg); line-height:1; }
+  .orientation-card b { font-family:Cinzel,serif; font-size:1rem; }
+  .orientation-card small { color:#c4b5a5; font-size:.7rem; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #combat-screen .fixed.bottom-0 { padding-top:3px; }
+  #combat-screen .fixed.bottom-\[134px\] { bottom:108px; }
+  #combat-screen .fixed.bottom-0 .py-1 { padding-top:2px; padding-bottom:2px; }
+  #combat-screen .fixed.top-2.left-2 { max-width:34%; }
+  #combat-screen #hud-hero-portrait { width:30px; height:30px; }
+  #combat-screen #minimap-canvas { width:124px; height:73px; }
+}

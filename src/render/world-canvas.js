@@ -33,33 +33,8 @@ function drawWorldCanvas() {
         ctx.beginPath(); ctx.moveTo(camX, y); ctx.lineTo(camX + canvas.width, y); ctx.stroke();
     }
 
-    // Dibujar las 3 Ciudades, Safe Zones de 1 cuadro y Puertas automáticas
-    Object.values(CITIES).forEach(c => {
-        // Safe zone exterior (1 cuadro)
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
-        ctx.fillRect(c.x1 - c.safePad, c.y1 - c.safePad, (c.x2 - c.x1) + c.safePad * 2, (c.y2 - c.y1) + c.safePad * 2);
-
-        // Muralla e interior de ciudad
-        ctx.fillStyle = '#292524';
-        ctx.fillRect(c.x1, c.y1, c.x2 - c.x1, c.y2 - c.y1);
-        ctx.strokeStyle = '#d97706';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(c.x1, c.y1, c.x2 - c.x1, c.y2 - c.y1);
-
-        ctx.fillStyle = '#fbbf24';
-        ctx.font = 'bold 16px Cinzel';
-        ctx.textAlign = 'center';
-        ctx.fillText(`🏯 ${c.name}`, (c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2);
-
-        // Puertas
-        c.doors.forEach(d => {
-            ctx.fillStyle = '#10b981';
-            ctx.beginPath(); ctx.arc(d.x, d.y, 26, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#fff';
-            ctx.font = 'bold 10px Inter';
-            ctx.fillText('🚪 PUERTA', d.x, d.y + 4);
-        });
-    });
+    // Ciudades físicas integradas al mundo abierto: calles, edificios, murallas, puertas y NPC.
+    drawOpenWorldCities(ctx);
 
     // Radio del Mini Bot si está activo
     if (gameState.miniBotConfig.enabled) {

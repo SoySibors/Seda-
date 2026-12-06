@@ -187,20 +187,21 @@ function updateCombatHUD(zInfo) {
 }
 
 function returnToCityFromWorld(msg) {
-    if (!world) return;
+    if (!world || !world.active) return;
+    const cityId = gameState.currentCityId || 'north';
+    const spawn = CITY_LAYOUTS[cityId]?.spawn || CITY_LAYOUTS.north.spawn;
     document.getElementById('channel-bar-box').classList.add('hidden');
     document.getElementById('death-overlay').classList.add('hidden');
     document.getElementById('death-overlay').classList.remove('flex');
-    closeAppModal();
     document.getElementById('catchup-banner').classList.add('hidden');
-    setWakeLock(false); stopBackgroundTicker();
-    world.active = false;
-    if (worldLoopId) cancelAnimationFrame(worldLoopId);
-    world = null;
-    joystick.active = false;
-    document.getElementById('combat-screen').classList.add('hidden');
-    document.getElementById('main-app').classList.remove('hidden');
+    closeAppModal();
+    world.player.x = spawn.x; world.player.y = spawn.y;
+    world.player.hp = world.player.maxHp; world.player.mp = world.player.maxMp;
+    world.player.debuffs = { burn:0, slow:0, shock:0, poison:0, stun:0, knockdown:0 };
+    world.botCenter = { x:spawn.x, y:spawn.y };
+    world.target = null; world.channelingReturn = 0; world.dead = false;
+    world.enemies.forEach(e => { e.aggroed = false; });
+    joystick.active = false; joystick.dx = 0; joystick.dy = 0;
     saveGame();
-    refreshAllUI();
-    showToast(msg, 'info');
+    showToast(msg, 'success');
 }

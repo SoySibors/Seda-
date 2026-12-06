@@ -208,10 +208,11 @@ function stepWorld(dt) {
         // Si cruza exactamente la puerta interior hacia la ciudad, entra automáticamente
         if (zInfo.insideCity) {
             for (const d of zInfo.city.doors) {
-                if (Math.hypot(p.x - d.x, p.y - d.y) <= 45) {
+                if (Math.hypot(p.x - d.x, p.y - d.y) <= 45 && gameState.currentCityId !== zInfo.city.id) {
                     gameState.currentCityId = zInfo.city.id;
-                    returnToCityFromWorld(`🏯 Entraste a ${zInfo.city.name}.`);
-                    return;
+                    saveGame();
+                    showToast(`🏯 Entraste a ${zInfo.city.name}. Explora sus calles y visita a sus NPC.`, 'success');
+                    break;
                 }
             }
         }
@@ -284,8 +285,7 @@ function stepWorld(dt) {
             }
             const slowM = p.debuffs.slow > 0 ? 0.55 : 1.0;
             const bufSpd = 1.0;
-            p.x = Math.max(20, Math.min(WORLD_W - 20, p.x + mx * w.stats.moveSpeed * slowM * bufSpd * dt));
-            p.y = Math.max(20, Math.min(WORLD_H - 20, p.y + my * w.stats.moveSpeed * slowM * bufSpd * dt));
+            moveWorldEntity(p, mx * w.stats.moveSpeed * slowM * bufSpd * dt, my * w.stats.moveSpeed * slowM * bufSpd * dt, 18);
             p.angle = Math.atan2(my, mx);
             p.walkPhase += dt * 10;
         } else if (botCfg.enabled && !zInfo.safe) {
@@ -306,7 +306,7 @@ function stepWorld(dt) {
                     const nx = p.x + Math.cos(a) * w.stats.moveSpeed * 0.85 * dt;
                     const ny = p.y + Math.sin(a) * w.stats.moveSpeed * 0.85 * dt;
                     if (Math.hypot(nx - w.botCenter.x, ny - w.botCenter.y) <= maxBotDist) {
-                        p.x = nx; p.y = ny; p.angle = a; p.walkPhase += dt * 9;
+                        moveWorldEntity(p, nx - p.x, ny - p.y, 18); p.angle = a; p.walkPhase += dt * 9;
                     }
                 }
                 // Skills en auto: castActiveBarSlot solo las lanza si el objetivo está dentro del alcance de cada una
@@ -341,7 +341,6 @@ function stepWorld(dt) {
         if (w.channelingReturn <= 0) {
             consumeInvItem('return_scroll', 1);
             returnToCityFromWorld(`🌀 Retornaste a ${CITIES[gameState.currentCityId].name}.`);
-            return;
         }
     }
 
@@ -420,7 +419,7 @@ function stepWorld(dt) {
                 const a = Math.atan2(p.y - e.y, p.x - e.x);
                 const nx = e.x + Math.cos(a) * e.spd * slowM * dt;
                 const ny = e.y + Math.sin(a) * e.spd * slowM * dt;
-                if (!getZoneInfoAt(nx, ny).safe) { e.x = nx; e.y = ny; }
+                if (!getZoneInfoAt(nx, ny).safe) moveWorldEntity(e, nx - e.x, ny - e.y, e.rad || 16);
                 // Los Legends lanzan ondas a distancia si intentas kitearlos desde lejos
                 if (e.isLegend && e.atkCd <= 0 && dPlayer <= 420) {
                     e.atkCd = 1.25;

@@ -200,30 +200,14 @@ function renderCitySubViews(hero) {
 function renderWorldTab(hero) {
     const city = CITIES[gameState.currentCityId] || CITIES.north;
     document.getElementById('world-city-hub').innerHTML = `
-        <div class="space-y-1">
-            <span class="text-[10px] uppercase font-bold text-emerald-400">Ubicación Actual</span>
-            <h2 class="text-lg font-bold text-amber-400">🏯 ${city.name}</h2>
-            <p class="text-xs text-stone-400">Elige por qué puerta salir al campo abierto (con Safe Zone de 1 cuadro):</p>
-        </div>
         <div class="space-y-2">
-            ${city.doors.map(d => `
-                <button type="button" onclick="confirmExitCityDoor('${city.id}', '${d.id}')" class="w-full p-3 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 text-white font-bold text-xs flex items-center justify-between shadow active:scale-95">
-                    <span>🚪 ${d.label}</span>
-                    <span class="text-[10px] bg-black/30 px-2 py-0.5 rounded">${d.info}</span>
-                </button>
-            `).join('')}
-        </div>
-        <div class="pt-2 border-t border-stone-800 space-y-1.5">
-            <span class="text-[10px] font-bold uppercase text-amber-300 block">🌀 Portales de Teletransporte (Bloqueados en Ruta Mercante)</span>
-            <div class="grid grid-cols-2 gap-2">
-                ${city.tpTargets.map(tid => {
-                    const target = CITIES[tid];
-                    const cost = 320;
-                    return `<button type="button" onclick="teleportCity('${tid}', ${cost})" class="py-2 px-2.5 rounded-xl bg-stone-900 border border-amber-500/40 text-amber-200 text-[11px] font-bold">
-                        → ${target.name.split(' (')[0]} (${cost} 🪙)
-                    </button>`;
-                }).join('')}
-            </div>
+            <span class="text-[10px] uppercase font-bold text-emerald-400">Mundo abierto</span>
+            <h2 class="text-lg font-bold text-amber-400">🏯 ${city.name}</h2>
+            <p class="text-xs text-stone-400">La ciudad forma parte del mapa. Entra para recorrer sus calles, hablar con NPC y salir por sus puertas físicas.</p>
+            <button type="button" onclick="launchOpenWorld('${city.id}', 'inside')" class="w-full py-3 rounded-xl bg-emerald-700 text-white font-extrabold text-xs shadow active:scale-95">
+                ⚔️ Entrar al mundo — ${city.name}
+            </button>
+            <p class="text-[10px] text-stone-500">No hay una pantalla de ciudad separada: los servicios están dentro del mundo.</p>
         </div>
     `;
 

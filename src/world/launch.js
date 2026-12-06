@@ -1,9 +1,11 @@
 /* src/world/launch.js — Entrada al mundo abierto y barra de habilidades de combate */
 
 function launchOpenWorld(cityId, doorId) {
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) {}
     const hero = getActiveHero();
     const city = CITIES[cityId];
-    const door = city.doors.find(d => d.id === doorId);
+    const door = doorId === 'inside' ? CITY_LAYOUTS[cityId].spawn : city.doors.find(d => d.id === doorId);
+    if (!city || !door) { showToast('No se pudo localizar la entrada a la ciudad.', 'error'); return; }
 
     document.getElementById('main-app').classList.add('hidden');
     document.getElementById('combat-screen').classList.remove('hidden');
@@ -12,8 +14,7 @@ function launchOpenWorld(cityId, doorId) {
     document.getElementById('channel-bar-box').classList.add('hidden');
 
     const canvas = document.getElementById('combat-canvas');
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    resizeWorldCanvas();
     if (!canvas.dataset.bound) {
         bindWorldTouch(canvas);
         canvas.dataset.bound = '1';
@@ -33,13 +34,13 @@ function launchOpenWorld(cityId, doorId) {
         gap,
         barPage: 'atk', // 'atk' | 'buf'
         player: {
-            x: door.outX, y: door.outY,
+            x: doorId === 'inside' ? door.x : door.outX, y: doorId === 'inside' ? door.y : door.outY,
             hp: stats.maxHp, maxHp: stats.maxHp,
             mp: stats.maxMp, maxMp: stats.maxMp,
             basicCd: 0, angle: Math.PI / 2, walkPhase: 0, swingAnim: 0,
             debuffs: { burn: 0, slow: 0, shock: 0, poison: 0, stun: 0, knockdown: 0 }
         },
-        botCenter: { x: door.outX, y: door.outY },
+        botCenter: { x: doorId === 'inside' ? door.x : door.outX, y: doorId === 'inside' ? door.y : door.outY },
         atkCd: [0, 0, 0, 0, 0, 0],
         bufCd: [0, 0, 0, 0, 0, 0],
         timers: [],
@@ -111,3 +112,15 @@ function renderBottomSkillSlots() {
         </button>`;
     }).join('');
 }
+
+
+function resizeWorldCanvas() {
+    const canvas = document.getElementById('combat-canvas');
+    if (!canvas) return;
+    canvas.width = Math.max(1, Math.floor(window.innerWidth));
+    canvas.height = Math.max(1, Math.floor(window.innerHeight));
+    canvas.style.width = '100vw'; canvas.style.height = '100dvh';
+    const mini = document.getElementById('minimap-canvas');
+    if (mini) { mini.width = 156; mini.height = 92; }
+}
+window.addEventListener('resize', () => { if (world && world.active) resizeWorldCanvas(); });
