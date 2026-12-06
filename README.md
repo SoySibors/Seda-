@@ -77,7 +77,7 @@ python3 tests/gameplay.py http://localhost:3000/index.html   # jugabilidad en co
 - Tailwind se carga por CDN (cómodo para prototipo). Para producción conviene compilarlo con Tailwind CLI.
 - Los saves de versiones anteriores se migran solos (`migrateLegacyItems`).
 
-## Senda Imperial 7.0 — Reconstrucción del mundo abierto
+## Senda Imperial 7.0.1 — Ciudades habitadas y accesibles
 
 Esta primera entrega de la rama 7.0 inicia la transición desde la ciudad como menú separado hacia ciudades físicas dentro del mismo mapa:
 
@@ -86,9 +86,14 @@ Esta primera entrega de la rama 7.0 inicia la transición desde la ciudad como m
 - Colisión sólida para murallas y edificios; el personaje y los enemigos no pueden atravesarlos.
 - Calles, plazas, edificios y NPC con servicios interactivos (herrero, mercader, almacenista, instructor, cacería, alquimista y cuidador de mascotas).
 - El jugador entra al mundo en la plaza de su ciudad actual y puede cruzar las puertas caminando, sin transición de escena.
+- Las fachadas urbanas incorporan techos, ventanas, puertas decorativas, plazas, adoquines, torres y umbrales de acceso.
+- Las puertas se dibujan como corredores abiertos; el contorno visual de la muralla ya no dibuja una línea atravesando el hueco.
+- Los NPC se representan como personajes, ocupan espacio y muestran una indicación de interacción al acercarse.
+- Tocar el marcador de un NPC abre su servicio solo si el personaje está físicamente cerca; si está lejos, el juego solicita acercarse.
 - Al entrar por una puerta se actualiza la ciudad actual; el pergamino de retorno y el regreso tras morir reposicionan al personaje dentro de la ciudad sin abandonar el mundo.
-- La experiencia de combate solicita orientación horizontal en móviles y usa un HUD/minimapa adaptados al formato apaisado.
+- La experiencia de combate solicita orientación horizontal en móviles, bloquea la orientación cuando el navegador lo permite y adapta HUD, controles y zonas seguras al formato apaisado.
+- Los toques sobre NPC se procesan una sola vez aunque el navegador emita también un evento `click` sintético.
 
 ### Pruebas
 
-`node tests/world-cities.test.js` verifica huecos de puertas, colisiones de murallas/edificios y localización de NPC. Las pruebas de navegador existentes (`tests/smoke.py` y `tests/gameplay.py`) se mantienen para validar regresiones cuando Chromium/Playwright esté disponible.
+`node tests/world-cities.test.js` verifica huecos de puertas, colisiones de murallas/torres/edificios/NPC, localización e interacción con NPC por proximidad. Las pruebas de navegador existentes (`tests/smoke.py` y `tests/gameplay.py`) se mantienen para validar regresiones cuando Chromium/Playwright esté disponible.

@@ -51,7 +51,7 @@ const CITY_LAYOUTS = {
             { id:'s_merchant', name:'Mercader del Sur', role:'Tienda y suministros', icon:'🧑‍🌾', x:5110, y:12700, service:'merchant' },
             { id:'s_storage', name:'Almacenista', role:'Baúl personal', icon:'📦', x:5100, y:13380, service:'storage' },
             { id:'s_stable', name:'Cuidador de Monturas', role:'Establo y mascotas', icon:'🐪', x:5310, y:12600, service:'stable' },
-            { id:'s_master', name:'Instructor del Sur', role:'Maestrías y habilidades', icon:'📜', x:4380, y:12300, service:'mastery' },
+            { id:'s_master', name:'Instructor del Sur', role:'Maestrías y habilidades', icon:'📜', x:4510, y:12350, service:'mastery' },
             { id:'s_hunt', name:'Oficial de Cacería', role:'Contratos regionales', icon:'🎯', x:4790, y:12300, service:'hunt' },
             { id:'s_alchemist', name:'Alquimista', role:'Fabricación y alquimia', icon:'⚗️', x:4650, y:13370, service:'alchemy' }
         ]
@@ -93,13 +93,19 @@ function getCityWallRects(city, thickness = 42, gateWidth = 190) {
     return rects;
 }
 
+let CITY_SOLID_RECTS_CACHE = null;
 function getCitySolidRects() {
+    if (CITY_SOLID_RECTS_CACHE) return CITY_SOLID_RECTS_CACHE;
     const solids = [];
     Object.values(CITIES).forEach(city => {
         solids.push(...getCityWallRects(city));
+        // Torres de esquina: además de decorar, son obstáculos físicos.
+        [[city.x1,city.y1],[city.x2,city.y1],[city.x1,city.y2],[city.x2,city.y2]].forEach(([x,y]) =>
+            solids.push({x:x-45,y:y-45,w:90,h:90,kind:'tower'}));
         const layout = CITY_LAYOUTS[city.id];
-        (layout?.buildings || []).forEach(b => solids.push({x:b.x,y:b.y,w:b.w,h:b.h}));
+        (layout?.buildings || []).forEach(b => solids.push({x:b.x,y:b.y,w:b.w,h:b.h,kind:'building'}));
     });
+    CITY_SOLID_RECTS_CACHE = solids;
     return solids;
 }
 
@@ -112,6 +118,12 @@ function circleHitsRect(x, y, radius, r) {
 function canOccupyWorldPoint(x, y, radius = 18) {
     if (x < radius || y < radius || x > WORLD_W-radius || y > WORLD_H-radius) return false;
     for (const r of getCitySolidRects()) if (circleHitsRect(x, y, radius, r)) return false;
+    // Los NPC ocupan espacio: evita que el personaje o los mobs los atraviesen.
+    for (const layout of Object.values(CITY_LAYOUTS)) {
+        for (const npc of layout.npcs || []) {
+            if (Math.hypot(x - npc.x, y - npc.y) < radius + 11) return false;
+        }
+    }
     return true;
 }
 
@@ -131,55 +143,133 @@ function findNearbyCityNpc(x, y, maxDist = 105) {
     return found;
 }
 
+// Busca el NPC que el jugador ha tocado en pantalla, no simplemente el más cercano al jugador.
+function findCityNpcAtPoint(x, y, maxDist = 42) {
+    return findNearbyCityNpc(x, y, maxDist);
+}
+
+function drawCityBuilding(ctx, b) {
+    const roof = 30;
+    // Sombra y plataforma.
+    ctx.fillStyle = 'rgba(0,0,0,.30)'; ctx.fillRect(b.x+12,b.y+18,b.w,b.h);
+    ctx.fillStyle = '#4a382a'; ctx.fillRect(b.x-5,b.y-5,b.w+10,b.h+10);
+    // Fachada.
+    ctx.fillStyle = '#9a7047'; ctx.fillRect(b.x,b.y,b.w,b.h);
+    ctx.fillStyle = '#b88a58'; ctx.fillRect(b.x+12,b.y+12,b.w-24,b.h-24);
+    // Techo a dos aguas.
+    ctx.fillStyle = '#553126'; ctx.beginPath();
+    ctx.moveTo(b.x-18,b.y+10); ctx.lineTo(b.x+b.w/2,b.y-roof); ctx.lineTo(b.x+b.w+18,b.y+10); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#c89a5a'; ctx.lineWidth = 4; ctx.stroke();
+    // Vigas, ventanas y puerta decorativa.
+    ctx.fillStyle = '#3b251c';
+    [b.x+38,b.x+b.w-62].forEach(wx => { ctx.fillRect(wx,b.y+66,25,34); ctx.fillStyle='#e7bd75'; ctx.fillRect(wx+4,b.y+70,17,26); ctx.fillStyle='#3b251c'; });
+    const doorW = 34, doorH = 54;
+    ctx.fillStyle = '#39251c'; ctx.fillRect(b.x+b.w/2-doorW/2,b.y+b.h-doorH,doorW,doorH);
+    ctx.fillStyle = '#c99b5e'; ctx.fillRect(b.x+b.w/2-2,b.y+b.h-doorH+7,4,doorH-7);
+    ctx.strokeStyle = '#e3bd7a'; ctx.lineWidth = 3; ctx.strokeRect(b.x,b.y,b.w,b.h);
+    // Rótulo legible, anclado al edificio.
+    ctx.fillStyle = 'rgba(20,14,10,.82)'; ctx.fillRect(b.x+b.w/2-58,b.y+b.h+7,116,22);
+    ctx.font = 'bold 12px Inter'; ctx.fillStyle='#fff0ce'; ctx.textAlign='center';
+    ctx.fillText(b.name,b.x+b.w/2,b.y+b.h+22);
+}
+
+function drawCityGate(ctx, city, door) {
+    const horizontal = Math.abs(door.y-city.y1)<2 || Math.abs(door.y-city.y2)<2;
+    ctx.save();
+    // Camino de acceso que continúa a ambos lados del muro.
+    ctx.fillStyle = '#b99b6d';
+    if (horizontal) ctx.fillRect(door.x-78,door.y-155,156,310);
+    else ctx.fillRect(door.x-155,door.y-78,310,156);
+    // Umbral de piedra, sin hoja que cierre el paso.
+    ctx.fillStyle='#514438';
+    if (horizontal) ctx.fillRect(door.x-92,door.y-22,184,44);
+    else ctx.fillRect(door.x-22,door.y-92,44,184);
+    const posts = horizontal ? [[door.x-92,door.y],[door.x+92,door.y]] : [[door.x,door.y-92],[door.x,door.y+92]];
+    posts.forEach(([x,y]) => {
+        ctx.fillStyle='#514438'; ctx.fillRect(x-13,y-39,26,78);
+        ctx.fillStyle='#c8a66a'; ctx.fillRect(x-17,y-43,34,9);
+        ctx.fillStyle='#9c7b4f'; ctx.fillRect(x-9,y-34,18,66);
+    });
+    // Dintel alto: deja libre el corredor a nivel del personaje.
+    ctx.fillStyle='#574332';
+    if (horizontal) ctx.fillRect(door.x-105,door.y-48,210,13);
+    else ctx.fillRect(door.x-48,door.y-105,13,210);
+    ctx.fillStyle='#f4d49a'; ctx.font='bold 12px Inter'; ctx.textAlign='center';
+    ctx.fillText(door.label || 'PUERTA',door.x,horizontal ? door.y-60 : door.y-115);
+    ctx.restore();
+}
+
+function drawCityNpc(ctx, npc) {
+    const player = world?.player;
+    const near = player && Math.hypot(player.x-npc.x,player.y-npc.y) < 115;
+    const colors = {
+        guard:'#64748b', blacksmith:'#b45309', merchant:'#a16207', storage:'#0e7490',
+        stable:'#15803d', mastery:'#4338ca', hunt:'#9a3412', alchemy:'#7e22ce'
+    };
+    ctx.save();
+    if (near) {
+        ctx.strokeStyle='rgba(251,191,36,.65)'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
+        ctx.beginPath(); ctx.arc(npc.x,npc.y,31,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (typeof drawCharacterSprite === 'function') {
+        drawCharacterSprite(ctx,npc.x,npc.y,{scale:.78,bodyColor:colors[npc.service]||'#57534e',skinColor:'#e7c39b',hairColor:'#29201b',weaponType:npc.service==='guard'||npc.service==='blacksmith'?'sword':'fist',angle:Math.PI/2});
+    } else {
+        ctx.fillStyle=colors[npc.service]||'#57534e'; ctx.beginPath(); ctx.arc(npc.x,npc.y,13,0,Math.PI*2); ctx.fill();
+    }
+    ctx.textAlign='center'; ctx.font='18px sans-serif'; ctx.fillText(npc.icon,npc.x,npc.y-28);
+    ctx.font='bold 12px Inter';
+    const width = Math.max(76,ctx.measureText(npc.name).width+14);
+    ctx.fillStyle='rgba(12,10,9,.88)'; ctx.fillRect(npc.x-width/2,npc.y-55,width,18);
+    ctx.fillStyle=near?'#fcd34d':'#fff0ce'; ctx.fillText(npc.name,npc.x,npc.y-42);
+    if (near) {
+        ctx.font='bold 10px Inter'; ctx.fillStyle='#fef3c7';
+        ctx.fillText('TOCAR PARA HABLAR',npc.x,npc.y+35);
+    }
+    ctx.restore();
+}
+
 function drawOpenWorldCities(ctx) {
     Object.values(CITIES).forEach(city => {
         const layout = CITY_LAYOUTS[city.id];
-        // Suelo urbano integrado al terreno: no es una pantalla ni un área de transición.
-        ctx.fillStyle = '#66513a';
-        ctx.fillRect(city.x1, city.y1, city.x2-city.x1, city.y2-city.y1);
-        ctx.fillStyle = 'rgba(238,208,153,.12)';
-        for (let x=city.x1+80; x<city.x2; x+=180) {
-            ctx.fillRect(x, city.y1+55, 3, city.y2-city.y1-110);
-        }
-        // Plazas y calles principales.
-        ctx.fillStyle = '#a88b60';
-        ctx.fillRect((city.x1+city.x2)/2-95, city.y1+45, 190, city.y2-city.y1-90);
-        ctx.fillRect(city.x1+45, (city.y1+city.y2)/2-75, city.x2-city.x1-90, 150);
-        // Edificios sólidos.
-        (layout?.buildings || []).forEach(b => {
-            ctx.fillStyle = '#382a22'; ctx.fillRect(b.x,b.y,b.w,b.h);
-            ctx.fillStyle = '#8b5e34'; ctx.fillRect(b.x+9,b.y+9,b.w-18,b.h-18);
-            ctx.strokeStyle = '#d6a75e'; ctx.lineWidth = 5; ctx.strokeRect(b.x,b.y,b.w,b.h);
-            ctx.fillStyle = '#f5deb3'; ctx.font = '24px sans-serif'; ctx.textAlign='center';
-            ctx.fillText(b.icon, b.x+b.w/2, b.y+b.h/2+8);
-            ctx.font = 'bold 13px Inter'; ctx.fillStyle='#fff0ce'; ctx.fillText(b.name,b.x+b.w/2,b.y+b.h+20);
+        // Suelo de adoquín: una superficie urbana integrada al terreno.
+        ctx.fillStyle='#756047'; ctx.fillRect(city.x1,city.y1,city.x2-city.x1,city.y2-city.y1);
+        ctx.strokeStyle='rgba(238,211,166,.12)'; ctx.lineWidth=1;
+        for(let x=city.x1+24;x<city.x2;x+=64){ctx.beginPath();ctx.moveTo(x,city.y1+8);ctx.lineTo(x,city.y2-8);ctx.stroke();}
+        for(let y=city.y1+24;y<city.y2;y+=64){ctx.beginPath();ctx.moveTo(city.x1+8,y);ctx.lineTo(city.x2-8,y);ctx.stroke();}
+        // Calles principales y plaza central.
+        ctx.fillStyle='#b69a70';
+        ctx.fillRect((city.x1+city.x2)/2-100,city.y1+8,200,city.y2-city.y1-16);
+        ctx.fillRect(city.x1+8,(city.y1+city.y2)/2-76,city.x2-city.x1-16,152);
+        ctx.strokeStyle='rgba(70,48,29,.35)'; ctx.lineWidth=4;
+        ctx.strokeRect((city.x1+city.x2)/2-100,city.y1+8,200,city.y2-city.y1-16);
+        // Plazoleta y fuente/sello central.
+        ctx.fillStyle='#c5a77a'; ctx.beginPath(); ctx.arc((city.x1+city.x2)/2,(city.y1+city.y2)/2,82,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle='#806343'; ctx.lineWidth=7; ctx.stroke();
+        ctx.fillStyle='#5d91a0'; ctx.beginPath(); ctx.arc((city.x1+city.x2)/2,(city.y1+city.y2)/2,29,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.38)'; ctx.beginPath(); ctx.arc((city.x1+city.x2)/2-8,(city.y1+city.y2)/2-8,8,0,Math.PI*2); ctx.fill();
+        // Edificios y sus fachadas diferenciadas.
+        (layout?.buildings||[]).forEach(b=>drawCityBuilding(ctx,b));
+        // Murallas: dibujar cada tramo individualmente para no pintar una línea sobre las puertas.
+        getCityWallRects(city).forEach(r=>{
+            ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(r.x+5,r.y+7,r.w,r.h);
+            ctx.fillStyle='#66584a'; ctx.fillRect(r.x,r.y,r.w,r.h);
+            ctx.strokeStyle='#c5a77b'; ctx.lineWidth=3; ctx.strokeRect(r.x,r.y,r.w,r.h);
+            ctx.fillStyle='#8c7964';
+            if(r.w>r.h){ for(let x=r.x+18;x<r.x+r.w-8;x+=54) ctx.fillRect(x,r.y-5,25,8); }
+            else { for(let y=r.y+18;y<r.y+r.h-8;y+=54) ctx.fillRect(r.x-5,y,8,25); }
         });
-        // Murallas gruesas y torres en las esquinas; las puertas quedan abiertas de verdad.
-        ctx.fillStyle = '#65584b';
-        getCityWallRects(city).forEach(r => ctx.fillRect(r.x,r.y,r.w,r.h));
-        ctx.strokeStyle = '#c8a66a'; ctx.lineWidth = 5;
-        ctx.strokeRect(city.x1,city.y1,city.x2-city.x1,city.y2-city.y1);
-        [[city.x1,city.y1],[city.x2,city.y1],[city.x1,city.y2],[city.x2,city.y2]].forEach(([x,y]) => {
-            ctx.fillStyle='#47382c'; ctx.fillRect(x-45,y-45,90,90);
+        // Torres de vigilancia en las cuatro esquinas.
+        [[city.x1,city.y1],[city.x2,city.y1],[city.x1,city.y2],[city.x2,city.y2]].forEach(([x,y])=>{
+            ctx.fillStyle='#3f332a'; ctx.fillRect(x-45,y-45,90,90);
+            ctx.fillStyle='#75614d'; ctx.fillRect(x-34,y-34,68,68);
             ctx.strokeStyle='#d6b477'; ctx.lineWidth=4; ctx.strokeRect(x-45,y-45,90,90);
+            ctx.fillStyle='#34261e'; ctx.fillRect(x-13,y-13,26,26);
         });
-        city.doors.forEach(d => {
-            ctx.fillStyle='#d6a75e'; ctx.font='bold 13px Inter'; ctx.textAlign='center';
-            ctx.fillText('PUERTA',d.x,d.y-20);
-            ctx.fillStyle='#f3d59b'; ctx.font='18px sans-serif'; ctx.fillText('⬇',d.x,d.y+3);
-        });
+        // Accesos con umbral, pilares y camino abierto.
+        city.doors.forEach(d=>drawCityGate(ctx,city,d));
         ctx.fillStyle='#fff0ce'; ctx.font='bold 25px Cinzel'; ctx.textAlign='center';
         ctx.fillText(city.name,(city.x1+city.x2)/2,city.y1+35);
-        // NPC con marcador de interacción.
-        (layout?.npcs || []).forEach(npc => {
-            ctx.save(); ctx.textAlign='center';
-            ctx.fillStyle='rgba(0,0,0,.55)'; ctx.beginPath(); ctx.ellipse(npc.x,npc.y+13,19,8,0,0,Math.PI*2); ctx.fill();
-            ctx.fillStyle='#f7d58b'; ctx.beginPath(); ctx.arc(npc.x,npc.y,17,0,Math.PI*2); ctx.fill();
-            ctx.strokeStyle='#4a2f18'; ctx.lineWidth=2; ctx.stroke();
-            ctx.font='22px sans-serif'; ctx.fillText(npc.icon,npc.x,npc.y+8);
-            ctx.font='bold 12px Inter'; ctx.fillStyle='#fff'; ctx.fillText(npc.name,npc.x,npc.y-25);
-            ctx.restore();
-        });
+        (layout?.npcs||[]).forEach(npc=>drawCityNpc(ctx,npc));
     });
 }
 
@@ -198,8 +288,14 @@ function interactWithCityNpc(npc) {
 }
 
 function handleCityNpcTap(wx, wy) {
-    const npc = findNearbyCityNpc(wx, wy, 62);
+    const npc = findCityNpcAtPoint(wx, wy, 48);
     if (!npc) return false;
+    const player = world?.player;
+    const distance = player ? Math.hypot(player.x-npc.x,player.y-npc.y) : Infinity;
+    if (distance > 112) {
+        showToast(`Acércate a ${npc.name} para hablar.`, 'info');
+        return true;
+    }
     interactWithCityNpc(npc);
     return true;
 }

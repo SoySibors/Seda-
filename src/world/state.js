@@ -21,6 +21,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keysDown[e.key.toLowerCase()] = false; });
 
 const tapInfo = {};
+let lastWorldTouchTapAt = 0;
 function bindWorldTouch(canvas) {
     canvas.addEventListener('touchstart', e => {
         e.preventDefault();
@@ -61,7 +62,7 @@ function bindWorldTouch(canvas) {
         for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             const ti = tapInfo[t.identifier];
-            if (ti && !ti.moved && performance.now() - ti.t0 < 300) handleCanvasTap(t.clientX, t.clientY);   // toque corto = seleccionar
+            if (ti && !ti.moved && performance.now() - ti.t0 < 300) { lastWorldTouchTapAt = performance.now(); handleCanvasTap(t.clientX, t.clientY); }   // toque corto = seleccionar
             delete tapInfo[t.identifier];
             if (joystick.active && t.identifier === joystick.touchId) {
                 joystick.active = false; joystick.touchId = null; joystick.dx = 0; joystick.dy = 0;
@@ -70,7 +71,7 @@ function bindWorldTouch(canvas) {
     };
     canvas.addEventListener('touchend', endFn);
     canvas.addEventListener('touchcancel', endFn);
-    canvas.addEventListener('click', e => handleCanvasTap(e.clientX, e.clientY));   // escritorio
+    canvas.addEventListener('click', e => { if (performance.now() - lastWorldTouchTapAt < 450) return; handleCanvasTap(e.clientX, e.clientY); });   // escritorio; evita doble activación táctil
 }
 
 // Verifica si (x,y) está dentro de una Ciudad o de su Safe Zone de 1 cuadro (100px)

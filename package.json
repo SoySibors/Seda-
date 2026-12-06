@@ -1,6 +1,6 @@
 {
   "name": "senda-imperial",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "private": true,
   "description": "Senda Imperial: Cap 80 — ARPG móvil horizontal de mundo abierto estilo Silkroad (HTML5 + Canvas)",
   "scripts": {

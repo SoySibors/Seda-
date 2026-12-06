@@ -23,3 +23,10 @@ Opcionales, repetibles, hasta 3 activos, por zona. Recompensan oro, EXP y materi
 
 ## Bot (src/world/loop.js + src/world/skills.js)
 Elige objetivo priorizando enemigos que ya te atacan y el que seleccionaste. `botShouldCast()` valida alcance real (`getSkillReach`), reserva 10% de MP para bufos y guarda las skills con `pow × hits ≥ 4` para Champion/Giant/Legend o ≥3 enemigos.
+
+
+## Ciudades físicas 7.0.1 (`src/world/city-world.js`)
+- Las murallas están divididas en segmentos; los huecos de puerta son corredores transitables.
+- Torres, edificios y NPC forman parte de la geometría sólida.
+- Los NPC se seleccionan tocando su marcador en el Canvas y el servicio solo se abre dentro del radio de interacción.
+- Las fachadas y puertas son decoración visual; los edificios siguen siendo estructuras cerradas y no tienen interiores transitables en esta entrega.
